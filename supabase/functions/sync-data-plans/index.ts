@@ -1,5 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { getRgcPlans } from '../_shared/rgc-response.ts'
+import { rgcCategoryFor } from './rgc-categories.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -23,14 +24,6 @@ const ISQUARE_SERVICES: Record<string, { id: number; name: string; category: str
   '9mobile': [
     { id: 5, name: 'Gifting', category: 'gifting' },
   ],
-}
-
-// RGC category mappings - derived from API response categories
-// Categories from API: "MTN SME", "MTN SME II", "MTN CG", "MTN DATA SHARE", "GLO", "AIRTEL CG", "9mobile"
-const RGC_CATEGORY_MAP: Record<string, string[]> = {
-  sme: ['SME', 'SME II'],
-  corporate: ['CG', 'DATA SHARE'],
-  gifting: [''], // Direct network name like "GLO", "9mobile"
 }
 
 let currentNetwork = 'mtn'
@@ -133,37 +126,11 @@ async function fetchRgcCategories(): Promise<{ id: string; name: string; service
     
     const plans = getRgcPlans(data)
 
-    // Extract unique categories for the current network
-    const networkUpper = currentNetwork.toUpperCase()
+    // Each distinct RGC category for this network becomes its own category
     const networkCategories = new Map<string, string>()
-    
     for (const plan of plans) {
-      const category = plan.category || ''
-      // Check if category belongs to current network
-      if (category.toUpperCase().includes(networkUpper) || 
-          (currentNetwork === '9mobile' && category.toLowerCase().includes('9mobile'))) {
-        // Extract category type (SME, CG, etc.)
-        let categoryId = 'gifting'
-        let categoryName = 'Gifting'
-        
-        if (category.toUpperCase().includes('SME II')) {
-          categoryId = 'sme2'
-          categoryName = 'SME II'
-        } else if (category.toUpperCase().includes('SME')) {
-          categoryId = 'sme'
-          categoryName = 'SME'
-        } else if (category.toUpperCase().includes('CG')) {
-          categoryId = 'corporate'
-          categoryName = 'Corporate'
-        } else if (category.toUpperCase().includes('DATA SHARE')) {
-          categoryId = 'datashare'
-          categoryName = 'Data Share'
-        }
-        
-        if (!networkCategories.has(categoryId)) {
-          networkCategories.set(categoryId, categoryName)
-        }
-      }
+      const cat = rgcCategoryFor(plan.category, currentNetwork)
+      if (cat && !networkCategories.has(cat.id)) networkCategories.set(cat.id, cat.name)
     }
 
     return Array.from(networkCategories.entries()).map(([id, name]) => ({
@@ -206,34 +173,8 @@ async function fetchRgcPlans(categoryId: string): Promise<any[]> {
 
     const plans = getRgcPlans(data)
 
-    const networkUpper = currentNetwork.toUpperCase()
-    
-    // Filter plans by network and category
-    const filteredPlans = plans.filter((plan: any) => {
-      const planCategory = (plan.category || '').toUpperCase()
-      
-      // Check network match
-      const networkMatch = planCategory.includes(networkUpper) || 
-                          (currentNetwork === '9mobile' && planCategory.toLowerCase().includes('9mobile'))
-      
-      if (!networkMatch) return false
-      
-      // Check category match
-      if (categoryId === 'sme2') {
-        return planCategory.includes('SME II')
-      } else if (categoryId === 'sme') {
-        return planCategory.includes('SME') && !planCategory.includes('SME II')
-      } else if (categoryId === 'corporate') {
-        return planCategory.includes('CG')
-      } else if (categoryId === 'datashare') {
-        return planCategory.includes('DATA SHARE')
-      } else if (categoryId === 'gifting') {
-        // Gifting = direct network name without SME/CG/DATA SHARE
-        return !planCategory.includes('SME') && !planCategory.includes('CG') && !planCategory.includes('DATA SHARE')
-      }
-      
-      return false
-    })
+    // Only plans whose exact RGC category matches the selected one
+    const filteredPlans = plans.filter((plan: any) => rgcCategoryFor(plan.category, currentNetwork)?.id === categoryId)
 
     console.log(`Filtered ${filteredPlans.length} RGC plans for ${currentNetwork}/${categoryId}`)
 
@@ -672,12 +613,14 @@ Deno.serve(async (req) => {
       const apiPlans = await providerConfig.fetchPlans(category)
 
       // Get existing plans from DB for this provider/network/category
-      const { data: existingPlans } = await supabase
+      let existingQuery = supabase
         .from('data_plans')
         .select('*')
         .eq('provider', provider)
         .eq('network', network)
-        .eq('category', category)
+      // RGC plans saved under older merged categories are still found by product_id
+      if (provider !== 'rgc') existingQuery = existingQuery.eq('category', category)
+      const { data: existingPlans } = await existingQuery
 
       // Merge API plans with DB data (app prices, active status)
       const mergedPlans = apiPlans.map((apiPlan: any) => {
@@ -729,6 +672,7 @@ Deno.serve(async (req) => {
             data_amount: plan.data_amount,
             validity: plan.validity,
             product_id: plan.product_id,
+            ...(plan.category ? { category: plan.category } : {}),
             updated_at: new Date().toISOString(),
           })
           .eq('id', plan.db_id)
