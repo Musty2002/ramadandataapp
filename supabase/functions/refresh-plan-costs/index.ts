@@ -1,4 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import { getRgcPlans } from '../_shared/rgc-response.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -59,8 +60,7 @@ async function fetchRgcCosts(): Promise<Map<string, number>> {
       return costs
     }
     const data = await res.json()
-    if (!data?.success || !Array.isArray(data.data)) return costs
-    for (const plan of data.data) {
+    for (const plan of getRgcPlans(data)) {
       const price = parseFloat(plan.amount ?? 0)
       if (plan.id != null && Number.isFinite(price) && price > 0) {
         costs.set(String(plan.id), price)

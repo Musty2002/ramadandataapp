@@ -1,4 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import { getRgcPlans } from '../_shared/rgc-response.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -125,20 +126,18 @@ async function fetchRgcCategories(): Promise<{ id: string; name: string; service
 
     if (!response.ok) {
       console.error(`Failed to fetch RGC categories: ${response.status}`)
-      return []
+      throw new Error(`RGC category request failed (${response.status})`)
     }
 
     const data = await response.json()
     
-    if (!data.success || !Array.isArray(data.data)) {
-      return []
-    }
+    const plans = getRgcPlans(data)
 
     // Extract unique categories for the current network
     const networkUpper = currentNetwork.toUpperCase()
     const networkCategories = new Map<string, string>()
     
-    for (const plan of data.data) {
+    for (const plan of plans) {
       const category = plan.category || ''
       // Check if category belongs to current network
       if (category.toUpperCase().includes(networkUpper) || 
@@ -173,7 +172,7 @@ async function fetchRgcCategories(): Promise<{ id: string; name: string; service
     }))
   } catch (error) {
     console.error('Error fetching RGC categories:', error)
-    return []
+    throw error
   }
 }
 
@@ -199,20 +198,18 @@ async function fetchRgcPlans(categoryId: string): Promise<any[]> {
       console.error(`Failed to fetch RGC plans: ${response.status}`)
       const errorText = await response.text()
       console.error('RGC error response:', errorText)
-      return []
+      throw new Error(`RGC plan request failed (${response.status})`)
     }
 
     const data = await response.json()
     console.log(`RGC plans response:`, JSON.stringify(data).slice(0, 1000))
 
-    if (!data.success || !Array.isArray(data.data)) {
-      return []
-    }
+    const plans = getRgcPlans(data)
 
     const networkUpper = currentNetwork.toUpperCase()
     
     // Filter plans by network and category
-    const filteredPlans = data.data.filter((plan: any) => {
+    const filteredPlans = plans.filter((plan: any) => {
       const planCategory = (plan.category || '').toUpperCase()
       
       // Check network match
@@ -265,7 +262,7 @@ async function fetchRgcPlans(categoryId: string): Promise<any[]> {
     })
   } catch (error) {
     console.error(`Error fetching RGC plans:`, error)
-    return []
+    throw error
   }
 }
 
