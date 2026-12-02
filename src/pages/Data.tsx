@@ -66,9 +66,9 @@ function detectNetwork(phone: string): string | null {
   return null;
 }
 
-// Derive a fine-grained plan group from the plan name so different plan types
-// (Awoof, Hot, Smart Data, SME, SME 2, Corporate Gifting, Gifting, ...) never merge.
+// Derive plan groups, combining SME 1 and SME 2 under SME.
 const getPlanGroup = (plan: DataPlan): string => {
+  if (/^sme(?:[\s_-]*(?:1|2|i|ii))?$/i.test(plan.category || '')) return 'sme';
   const name = (plan.name || '').toUpperCase();
   if (name.includes('AWOOF')) return 'awoof';
   if (name.includes('HOT')) return 'hot';
@@ -82,7 +82,6 @@ const getPlanGroup = (plan: DataPlan): string => {
     name.includes('CORPORATION') ||
     /\bCG\b/.test(name)
   ) return 'corporate-gifting';
-  if (/\bSME\s*2\b/.test(name)) return 'sme-2';
   if (name.includes('SME')) return 'sme';
   if (name.includes('GIFTING')) return 'gifting';
   return (plan.category || 'other').toLowerCase();
@@ -90,8 +89,7 @@ const getPlanGroup = (plan: DataPlan): string => {
 
 const getCategoryLabel = (category: string) => {
   const labels: Record<string, string> = {
-    sme: 'SME Data',
-    'sme-2': 'SME 2 Data',
+    sme: 'SME',
     corporate: 'Corporate Data',
     'corporate-gifting': 'Corporate Gifting',
     'cooperate-gifting': 'Corporate Gifting',

@@ -1,10 +1,13 @@
 import { describe, expect, test } from 'bun:test'
 import { rgcCategoryFor } from './rgc-categories'
 
-describe('RGC categories stay independent', () => {
-  test('SME and SME 2 are separate categories', () => {
+describe('RGC category grouping', () => {
+  test('SME 1 and SME 2 share the SME category', () => {
     expect(rgcCategoryFor('MTN SME', 'mtn')).toEqual({ id: 'sme', name: 'SME' })
-    expect(rgcCategoryFor('MTN SME 2', 'mtn')).toEqual({ id: 'sme-2', name: 'SME 2' })
+    expect(rgcCategoryFor('MTN SME 1', 'mtn')).toEqual({ id: 'sme', name: 'SME' })
+    expect(rgcCategoryFor('MTN SME 2', 'mtn')).toEqual({ id: 'sme', name: 'SME' })
+    expect(rgcCategoryFor('AIRTEL SME II', 'airtel')).toEqual({ id: 'sme', name: 'SME' })
+    expect(rgcCategoryFor('MTN SME 3', 'mtn')?.id).toBe('sme-3')
   })
   test('CG, cooperation and gifting are not merged', () => {
     expect(rgcCategoryFor('MTN CG', 'mtn')?.id).toBe('cg')
