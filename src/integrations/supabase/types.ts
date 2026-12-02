@@ -10,7 +10,7 @@ export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
-    PostgrestVersion: "14.5"
+    PostgrestVersion: "14.1"
   }
   public: {
     Tables: {
@@ -25,6 +25,7 @@ export type Database = {
           network: string
           provider: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           discount_percent?: number
@@ -56,6 +57,7 @@ export type Database = {
           name: string
           priority: number
         }
+        ComputedFields: never
         Insert: {
           base_url: string
           created_at?: string
@@ -81,6 +83,7 @@ export type Database = {
           updated_at: string
           value: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           key: string
@@ -105,6 +108,7 @@ export type Database = {
           price: number
           provider_code: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -135,6 +139,7 @@ export type Database = {
           name: string
           service_id: number
         }
+        ComputedFields: never
         Insert: {
           code: string
           created_at?: string
@@ -174,6 +179,7 @@ export type Database = {
           updated_at: string
           validity: string | null
         }
+        ComputedFields: never
         Insert: {
           api_price: number
           category?: string
@@ -222,6 +228,7 @@ export type Database = {
           name: string
           service_id: number
         }
+        ComputedFields: never
         Insert: {
           code: string
           created_at?: string
@@ -252,6 +259,7 @@ export type Database = {
           price: number
           service_id: number
         }
+        ComputedFields: never
         Insert: {
           code: string
           created_at?: string
@@ -286,6 +294,7 @@ export type Database = {
           target_user_id: string | null
           title: string
         }
+        ComputedFields: never
         Insert: {
           body: string
           data?: Json | null
@@ -324,6 +333,7 @@ export type Database = {
           type: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -353,6 +363,7 @@ export type Database = {
           otp_code: string
           used: boolean | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           email: string
@@ -384,6 +395,7 @@ export type Database = {
           provider: string
           selling_price: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           display_name: string
@@ -437,6 +449,7 @@ export type Database = {
           virtual_account_number: string | null
           virtual_account_reference: string | null
         }
+        ComputedFields: never
         Insert: {
           account_number: string
           avatar_url?: string | null
@@ -494,6 +507,7 @@ export type Database = {
           updated_at: string
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           auth?: string | null
           created_at?: string
@@ -526,6 +540,7 @@ export type Database = {
           updated_at: string
           updated_by: string | null
         }
+        ComputedFields: never
         Insert: {
           id?: string
           is_enabled?: boolean
@@ -561,6 +576,7 @@ export type Database = {
           referrer_id: string
           status: Database["public"]["Enums"]["referral_status"]
         }
+        ComputedFields: never
         Insert: {
           approved_at?: string | null
           approved_by?: string | null
@@ -619,6 +635,7 @@ export type Database = {
           type: Database["public"]["Enums"]["transaction_type"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           amount: number
           category: Database["public"]["Enums"]["transaction_category"]
@@ -651,6 +668,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
           role?: Database["public"]["Enums"]["app_role"]
@@ -671,6 +689,7 @@ export type Database = {
           selling_price: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           api_price: number
           id_type: string
@@ -695,6 +714,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           balance?: number
           created_at?: string
@@ -720,8 +740,14 @@ export type Database = {
         Args: { p_amount: number; p_user_id: string }
         Returns: number
       }
-      generate_account_number: { Args: never; Returns: string }
-      generate_referral_code: { Args: never; Returns: string }
+      generate_account_number: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      generate_referral_code: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
