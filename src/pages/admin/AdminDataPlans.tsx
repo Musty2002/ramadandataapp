@@ -147,7 +147,7 @@ export default function AdminDataPlans() {
     if (!editingPlan) return;
     setSavingPlan(true);
     try {
-      const { error } = await supabase
+      const { data: savedPlan, error } = await supabase
         .from('data_plans')
         .update({
           api_price: editingPlan.api_price,
@@ -155,12 +155,14 @@ export default function AdminDataPlans() {
           is_active: editingPlan.is_active,
           display_name: editingPlan.display_name,
         })
-        .eq('id', editingPlan.id);
+        .eq('id', editingPlan.id)
+        .select('*')
+        .single();
 
       if (error) throw error;
 
       setDbPlans(prev => prev.map(p => 
-        p.id === editingPlan.id ? editingPlan : p
+        p.id === savedPlan.id ? savedPlan : p
       ));
       setEditingPlan(null);
       toast({ title: 'Plan updated successfully' });
@@ -418,7 +420,7 @@ export default function AdminDataPlans() {
                               </TableCell>
                               <TableCell>
                                 <div>
-                                  <p className="font-medium">{plan.data_amount || plan.name}</p>
+                                  <p className="font-medium break-words">{plan.display_name || plan.data_amount || plan.name}</p>
                                   <p className="text-xs text-muted-foreground">{plan.category}</p>
                                 </div>
                               </TableCell>
@@ -612,16 +614,18 @@ export default function AdminDataPlans() {
             {editingPlan && (
               <div className="space-y-4">
                 <div>
-                  <Label>Display Name</Label>
+                  <Label htmlFor="plan-display-name">Display Name</Label>
                   <Input
+                    id="plan-display-name"
                     value={editingPlan.display_name}
                     onChange={(e) => setEditingPlan({ ...editingPlan, display_name: e.target.value })}
                   />
                 </div>
                 <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <Label>API Price</Label>
+                    <Label htmlFor="plan-api-price">API Price</Label>
                     <Input
+                      id="plan-api-price"
                       type="number"
                       value={editingPlan.api_price}
                       onChange={(e) => setEditingPlan({
@@ -631,8 +635,9 @@ export default function AdminDataPlans() {
                     />
                   </div>
                   <div>
-                    <Label>Your Selling Price</Label>
+                    <Label htmlFor="plan-selling-price">Your Selling Price</Label>
                     <Input
+                      id="plan-selling-price"
                       type="number"
                       value={editingPlan.selling_price}
                       onChange={(e) => setEditingPlan({ 

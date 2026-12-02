@@ -593,7 +593,7 @@ export default function Data() {
                       onClick={() => handlePlanSelect(plan)}
                       className="p-4 rounded-xl border-2 text-left transition-all bg-card hover:border-primary/50 hover:shadow-sm active:scale-[0.98]"
                     >
-                      <p className="text-lg font-bold text-foreground">{plan.data_amount || plan.name}</p>
+                      <p className="text-lg font-bold text-foreground break-words">{plan.display_name || plan.data_amount || plan.name}</p>
                       <p className="text-xs text-muted-foreground">{plan.validity}</p>
                       <p className="text-sm font-semibold text-primary mt-2">
                         {formatPrice(plan.selling_price)}
@@ -624,7 +624,7 @@ export default function Data() {
                 
                 <div className="flex justify-between items-center pt-3 border-t border-primary/20">
                   <div>
-                    <p className="text-lg font-bold">{selectedPlan.data_amount || selectedPlan.name}</p>
+                    <p className="text-lg font-bold break-words">{selectedPlan.display_name || selectedPlan.data_amount || selectedPlan.name}</p>
                     <p className="text-xs text-muted-foreground">{selectedPlan.validity}</p>
                   </div>
                   <p className="text-2xl font-bold text-primary">
