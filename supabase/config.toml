@@ -41,3 +41,9 @@ verify_jwt = false
 
 [functions.verify-identity]
 verify_jwt = false
+
+[functions.create-paga-account]
+verify_jwt = false
+
+[functions.aspfiy-webhook]
+verify_jwt = false

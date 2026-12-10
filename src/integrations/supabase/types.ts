@@ -430,6 +430,40 @@ export type Database = {
           },
         ]
       }
+      popup_announcements: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          id: string
+          image_url: string | null
+          is_active: boolean
+          message: string | null
+          title: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          image_url?: string | null
+          is_active?: boolean
+          message?: string | null
+          title?: string | null
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          image_url?: string | null
+          is_active?: boolean
+          message?: string | null
+          title?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           account_number: string
@@ -439,6 +473,10 @@ export type Database = {
           full_name: string
           id: string
           is_blocked: boolean
+          paga_account_bank: string | null
+          paga_account_name: string | null
+          paga_account_number: string | null
+          paga_account_reference: string | null
           phone: string
           referral_code: string
           referred_by: string | null
@@ -458,6 +496,10 @@ export type Database = {
           full_name: string
           id?: string
           is_blocked?: boolean
+          paga_account_bank?: string | null
+          paga_account_name?: string | null
+          paga_account_number?: string | null
+          paga_account_reference?: string | null
           phone: string
           referral_code: string
           referred_by?: string | null
@@ -476,6 +518,10 @@ export type Database = {
           full_name?: string
           id?: string
           is_blocked?: boolean
+          paga_account_bank?: string | null
+          paga_account_name?: string | null
+          paga_account_number?: string | null
+          paga_account_reference?: string | null
           phone?: string
           referral_code?: string
           referred_by?: string | null
@@ -736,6 +782,16 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      credit_wallet_deposit: {
+        Args: {
+          p_amount: number
+          p_description: string
+          p_metadata: Json
+          p_reference: string
+          p_user_id: string
+        }
+        Returns: number
+      }
       deduct_wallet_balance: {
         Args: { p_amount: number; p_user_id: string }
         Returns: number

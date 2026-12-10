@@ -18,6 +18,9 @@ export interface Profile {
   virtual_account_bank: string | null;
   virtual_account_name: string | null;
   virtual_account_reference: string | null;
+  paga_account_number: string | null;
+  paga_account_bank: string | null;
+  paga_account_name: string | null;
   created_at: string;
   updated_at: string;
 }

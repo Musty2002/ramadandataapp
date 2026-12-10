@@ -32,27 +32,27 @@ export function ServicesGrid() {
   };
 
   return (
-    <div className="mx-4 my-6 p-4 sm:p-5 bg-gradient-to-br from-sky-300 to-sky-500 rounded-2xl shadow-lg">
-      <h3 className="text-sm font-semibold text-white/90 mb-4">Services</h3>
-      <div className="grid grid-cols-4 gap-3 sm:gap-4">
+    <div className="mx-4 my-5 p-4 sm:p-5 bg-card rounded-3xl shadow-sm border border-border/60">
+      <h3 className="text-base font-bold text-foreground mb-4">Services</h3>
+      <div className="grid grid-cols-4 gap-x-2 gap-y-4">
         {services.map(({ icon: Icon, label, path, comingSoon }) => (
           <button
             key={path}
             onClick={() => handleServiceClick(path, comingSoon)}
-            className={`flex flex-col items-center gap-1.5 sm:gap-2 group relative ${comingSoon ? 'opacity-60' : ''}`}
+            className="flex flex-col items-center gap-1.5 group relative"
             aria-label={`${label}${comingSoon ? ' - Coming Soon' : ''}`}
           >
-            <div className={`w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-white/25 backdrop-blur-sm flex items-center justify-center transition-all ${
-              comingSoon ? '' : 'group-hover:scale-110 group-hover:bg-white/40 group-active:scale-95'
+            <div className={`relative w-14 h-12 sm:w-16 sm:h-14 rounded-2xl bg-secondary flex items-center justify-center transition-transform ${
+              comingSoon ? 'opacity-70' : 'group-active:scale-95'
             }`}>
-              <Icon className="w-4 h-4 sm:w-5 sm:h-5 text-white" />
+              <Icon className="w-6 h-6 text-primary" strokeWidth={1.75} />
+              {comingSoon && (
+                <span className="absolute -top-2 -right-2 text-[9px] bg-secondary text-accent border border-card px-1.5 py-0.5 rounded-full font-semibold">
+                  Soon
+                </span>
+              )}
             </div>
-            <span className="text-[10px] sm:text-xs text-white font-medium text-center leading-tight">{label}</span>
-            {comingSoon && (
-              <span className="absolute -top-1 -right-1 text-[7px] sm:text-[8px] bg-white text-sky-600 px-1 sm:px-1.5 py-0.5 rounded-full font-semibold">
-                Soon
-              </span>
-            )}
+            <span className="text-[11px] sm:text-xs text-foreground font-semibold text-center leading-tight">{label}</span>
           </button>
         ))}
       </div>

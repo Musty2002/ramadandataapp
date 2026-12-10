@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom';
 import { Smartphone, Wifi, Zap, Tv, Shield, Clock, Users, Mail, Phone, MapPin } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { FloatingWhatsApp } from '@/components/website/FloatingWhatsApp';
-import logo from '@/assets/ramadan-logo.jpeg';
+import logo from '@/assets/logo-mark.jpeg';
 import iphoneMockup from '@/assets/iphone-mockup.png';
 
 // Social media icons as simple SVG components

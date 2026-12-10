@@ -8,7 +8,7 @@ import { toast } from 'sonner';
 import { Capacitor } from '@capacitor/core';
 import { Share } from '@capacitor/share';
 import { Filesystem, Directory } from '@capacitor/filesystem';
-import logo from '@/assets/logo.jpeg';
+import logo from '@/assets/logo-mark.jpeg';
 
 import mtnLogo from '@/assets/mtn-logo.png';
 import airtelLogo from '@/assets/airtel-logo.jpg';

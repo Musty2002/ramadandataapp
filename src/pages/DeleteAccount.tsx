@@ -7,7 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { FloatingWhatsApp } from '@/components/website/FloatingWhatsApp';
-import logo from '@/assets/logo.jpeg';
+import logo from '@/assets/logo-mark.jpeg';
 import { z } from 'zod';
 
 const deleteRequestSchema = z.object({

@@ -211,6 +211,29 @@ export default function AddMoney() {
             )}
           </div>
 
+          {/* Alternate Paga account */}
+          {profile?.paga_account_number && (
+            <div className="bg-card rounded-2xl p-6 shadow-sm mb-6">
+              <h2 className="font-semibold text-foreground mb-1">Alternate account</h2>
+              <p className="text-sm text-muted-foreground mb-4">Use this one if the first is slow</p>
+              <div className="bg-secondary/50 rounded-xl p-4 flex items-center justify-between">
+                <div>
+                  <p className="text-xs text-muted-foreground mb-1">{profile.paga_account_bank || 'Paga'}</p>
+                  <p className="font-semibold text-foreground text-lg tracking-wide">{profile.paga_account_number}</p>
+                  <p className="text-sm text-muted-foreground">{profile.paga_account_name || profile.full_name}</p>
+                </div>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label="Copy Paga account number"
+                  onClick={() => copyToClipboard(profile.paga_account_number ?? '', 'Account number')}
+                >
+                  <Copy className="w-4 h-4" />
+                </Button>
+              </div>
+            </div>
+          )}
+
           {/* Info */}
           <div className="bg-accent/10 rounded-xl p-4">
             <p className="text-sm text-foreground">

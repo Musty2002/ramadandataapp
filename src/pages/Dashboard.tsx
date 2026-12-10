@@ -14,7 +14,7 @@ import { storeUserForPinLogin } from '@/components/auth/PinLoginScreen';
 import { Button } from '@/components/ui/button';
 import { useConnectionTimeout } from '@/hooks/useConnectionTimeout';
 import { ConnectionTimeoutOverlay } from '@/components/NetworkStatus';
-import logo from '@/assets/ramadan-logo.jpeg';
+import { AnnouncementPopup } from '@/components/dashboard/AnnouncementPopup';
 import { useDocumentVisibility } from '@/hooks/useDocumentVisibility';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import defaultAvatar from '@/assets/default-avatar.png';
@@ -149,6 +149,9 @@ export default function Dashboard() {
           <RecentTransactions refreshTick={refreshTick} />
         </div>
       </PullToRefresh>
+
+      {/* Admin pop-up message */}
+      <AnnouncementPopup enabled={!showTransactionPinSetup} />
 
       {/* WhatsApp Button */}
       <WhatsAppButton />

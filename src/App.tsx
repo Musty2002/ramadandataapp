@@ -68,6 +68,7 @@ import AdminAirtimePlans from "./pages/admin/AdminAirtimePlans";
 import AdminSettings from "./pages/admin/AdminSettings";
 import AdminNotifications from "./pages/admin/AdminNotifications";
 import AdminReferrals from "./pages/admin/AdminReferrals";
+import AdminPopups from "./pages/admin/AdminPopups";
 
 
 // Configure QueryClient with offline-first caching
@@ -322,6 +323,7 @@ function AppRoutes() {
       <Route path="/admin/airtime-plans" element={<AdminAirtimePlans />} />
       <Route path="/admin/notifications" element={<AdminNotifications />} />
       <Route path="/admin/referrals" element={<AdminReferrals />} />
+      <Route path="/admin/popups" element={<AdminPopups />} />
       <Route path="/admin/settings" element={<AdminSettings />} />
       
       <Route path="*" element={<NotFound />} />
@@ -353,7 +355,7 @@ const App = () => {
   // This prevents flash of content before splash on native
   if (!hasCheckedStorage) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-[#0a1929] via-[#0d2137] to-[#0a1929]" />
+      <div className="min-h-screen bg-splash" />
     );
   }
 

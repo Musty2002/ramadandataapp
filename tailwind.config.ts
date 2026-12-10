@@ -55,6 +55,13 @@ export default {
           DEFAULT: "hsl(var(--warning))",
           foreground: "hsl(var(--warning-foreground))",
         },
+        splash: {
+          DEFAULT: "hsl(var(--splash))",
+          foreground: "hsl(var(--splash-foreground))",
+        },
+        "brand-glow": "hsl(var(--brand-glow))",
+        palmpay: "hsl(var(--palmpay))",
+        paga: "hsl(var(--paga))",
         sidebar: {
           DEFAULT: "hsl(var(--sidebar-background))",
           foreground: "hsl(var(--sidebar-foreground))",
@@ -96,6 +103,23 @@ export default {
         "scale-in": {
           from: { transform: "scale(0.95)", opacity: "0" },
           to: { transform: "scale(1)", opacity: "1" },
+        },
+        "splash-progress": {
+          from: { transform: "scaleX(0)" },
+          to: { transform: "scaleX(1)" },
+        },
+        "splash-sweep": {
+          "0%": { transform: "translateX(-120%)" },
+          "60%, 100%": { transform: "translateX(420%)" },
+        },
+        "splash-logo": {
+          "0%": { transform: "scale(0.82)", opacity: "0" },
+          "60%": { transform: "scale(1.03)", opacity: "1" },
+          "100%": { transform: "scale(1)", opacity: "1" },
+        },
+        "glow-pulse": {
+          "0%, 100%": { opacity: "0.45", transform: "scale(0.95)" },
+          "50%": { opacity: "0.9", transform: "scale(1.05)" },
         },
         shimmer: {
           "0%": { transform: "translateX(-100%)" },

@@ -8,6 +8,20 @@
       "when": 1790253190207,
       "tag": "0000_verification_services",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796942256681,
+      "tag": "0001_paga_accounts_and_popup_announcements",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796942274866,
+      "tag": "0002_popup_images_read_policy",
+      "breakpoints": true
     }
   ]
 }

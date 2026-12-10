@@ -3,7 +3,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { Button } from '@/components/ui/button';
 import { Delete, AlertCircle, Fingerprint, Loader2 } from 'lucide-react';
 import { useBiometricAuth } from '@/hooks/useBiometricAuth';
-import logo from '@/assets/ramadan-logo.jpeg';
+import logo from '@/assets/logo-mark.jpeg';
 
 interface TransactionPinDialogProps {
   open: boolean;

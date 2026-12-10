@@ -11,7 +11,8 @@ import {
   X,
   Settings,
   Bell,
-  Gift
+  Gift,
+  MessageSquare
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/hooks/useAuth';
@@ -30,6 +31,7 @@ const navItems = [
   { href: '/admin/airtime-plans', icon: Phone, label: 'Airtime Plans' },
   { href: '/admin/referrals', icon: Gift, label: 'Referrals' },
   { href: '/admin/notifications', icon: Bell, label: 'Notifications' },
+  { href: '/admin/popups', icon: MessageSquare, label: 'Pop-up Messages' },
   { href: '/admin/settings', icon: Settings, label: 'Settings' },
 ];
 

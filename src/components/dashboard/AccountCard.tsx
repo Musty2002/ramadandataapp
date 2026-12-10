@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { Eye, EyeOff, Copy, Plus, History, Loader2 } from 'lucide-react';
+import { BankBadge } from '@/components/dashboard/BankBadge';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/hooks/useAuth';
 import { useToast } from '@/hooks/use-toast';
@@ -15,6 +16,8 @@ export function AccountCard() {
   const retryCountRef = useRef(0);
   const retryTimeoutRef = useRef<number | null>(null);
   const maxRetries = 3;
+  const [creatingPaga, setCreatingPaga] = useState(false);
+  const pagaTriedRef = useRef(false);
   const { toast } = useToast();
   const navigate = useNavigate();
 
@@ -43,6 +46,28 @@ export function AccountCard() {
       createVirtualAccount();
     }
   }, [user?.id, profile?.id, profile?.virtual_account_number, creatingAccount, retryScheduled]);
+
+  // Request the alternate Paga account once per visit; the user can tap the row to try again
+  const createPagaAccount = async () => {
+    if (creatingPaga) return;
+    setCreatingPaga(true);
+    try {
+      const response = await supabase.functions.invoke('create-paga-account');
+      if (!response.error && response.data?.success) {
+        await refreshProfile();
+      }
+    } catch (err) {
+      console.error('Error creating Paga account:', err);
+    } finally {
+      setCreatingPaga(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!user?.id || !profile || profile.paga_account_number || pagaTriedRef.current) return;
+    pagaTriedRef.current = true;
+    createPagaAccount();
+  }, [user?.id, profile?.id, profile?.paga_account_number]);
 
   const createVirtualAccount = async () => {
     if (creatingAccount) return;
@@ -175,8 +200,7 @@ export function AccountCard() {
     };
   }, [user?.id, refreshProfile]);
 
-  const copyAccountNumber = () => {
-    const accountNumber = profile?.virtual_account_number;
+  const copyAccountNumber = (accountNumber?: string | null) => {
     if (accountNumber) {
       navigator.clipboard.writeText(accountNumber);
       toast({
@@ -197,25 +221,28 @@ export function AccountCard() {
   const hasVirtualAccount = !!profile?.virtual_account_number;
   const isLoading = !hasVirtualAccount && (creatingAccount || retryScheduled);
   const displayName = profile?.full_name || 'User';
+  const hasPagaAccount = !!profile?.paga_account_number;
+  const rowClass =
+    'flex items-center gap-3 rounded-2xl border border-primary-foreground/15 bg-primary-foreground/10 px-3 py-2.5';
 
   return (
-    <div className="bg-gradient-to-br from-sky-300 to-sky-500 rounded-2xl p-4 sm:p-5 text-white mx-4 shadow-lg">
+    <div className="bg-wallet-card rounded-3xl p-4 sm:p-5 text-primary-foreground mx-4">
       {/* Greeting & Name */}
-      <div className="mb-3 sm:mb-4">
+      <div className="mb-3">
         <p className="text-sm opacity-80">Hello,</p>
-        <h2 className="text-lg sm:text-xl font-semibold truncate">{displayName}</h2>
+        <h2 className="text-lg sm:text-xl font-bold truncate">{displayName}</h2>
       </div>
 
       {/* Balance Section */}
-      <div className="mb-3 sm:mb-4">
-        <p className="text-xs opacity-70 mb-1">Available Balance</p>
+      <div className="mb-4">
+        <p className="text-xs opacity-75 mb-0.5">Available Balance</p>
         <div className="flex items-center gap-2">
-          <span className="text-2xl sm:text-3xl font-bold">
+          <span className="text-3xl font-extrabold tracking-tight">
             {showBalance ? formatBalance(liveBalance) : '₦ ****'}
           </span>
           <button
             onClick={() => setShowBalance(!showBalance)}
-            className="p-1.5 hover:bg-white/10 rounded-full transition-colors"
+            className="p-1.5 hover:bg-primary-foreground/10 rounded-full transition-colors"
             aria-label={showBalance ? 'Hide balance' : 'Show balance'}
           >
             {showBalance ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
@@ -223,61 +250,101 @@ export function AccountCard() {
         </div>
       </div>
 
-      {/* Account Details */}
-      <div className="flex items-center gap-2 bg-white/10 rounded-lg px-3 py-2 mb-4">
-        {isLoading ? (
-          <div className="flex-1 flex items-center gap-2">
-            <Loader2 className="w-4 h-4 animate-spin" />
-            <div>
-              <p className="text-xs opacity-70">Setting up your account...</p>
-              <p className="text-sm font-medium">Creating virtual bank account</p>
+      {/* Bank accounts */}
+      <div className="space-y-2 mb-4">
+        <div className={rowClass}>
+          <BankBadge bank={profile?.virtual_account_bank || 'PalmPay'} />
+          <span className="h-8 w-px bg-primary-foreground/25" />
+          {isLoading ? (
+            <div className="flex-1 min-w-0 flex items-center gap-2">
+              <Loader2 className="w-4 h-4 animate-spin flex-shrink-0" />
+              <div className="min-w-0">
+                <p className="text-sm font-semibold">Setting up your account...</p>
+                <p className="text-xs opacity-75 truncate">Creating virtual bank account</p>
+              </div>
             </div>
-          </div>
-        ) : hasVirtualAccount ? (
-          <>
+          ) : hasVirtualAccount ? (
+            <>
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-semibold truncate">{profile.virtual_account_bank}</p>
+                <p className="text-sm opacity-85 tracking-wide truncate">{profile.virtual_account_number}</p>
+              </div>
+              <button
+                onClick={() => copyAccountNumber(profile.virtual_account_number)}
+                className="p-2 hover:bg-primary-foreground/10 rounded-full transition-colors flex-shrink-0"
+                aria-label={`Copy ${profile.virtual_account_bank} account number`}
+              >
+                <Copy className="w-4 h-4" />
+              </button>
+            </>
+          ) : (
             <div className="flex-1 min-w-0">
-              <p className="text-xs opacity-70">{profile.virtual_account_bank}</p>
-              <p className="text-sm font-medium truncate">{profile.virtual_account_number}</p>
+              <p className="text-sm font-semibold">Account setup failed</p>
+              <button
+                onClick={() => { retryCountRef.current = 0; createVirtualAccount(); }}
+                className="text-xs underline opacity-85"
+              >
+                Tap to retry
+              </button>
             </div>
-            <button 
-              onClick={copyAccountNumber} 
-              className="p-2 hover:bg-white/10 rounded-full transition-colors flex-shrink-0"
-              title="Copy account number"
+          )}
+        </div>
+
+        <div className={rowClass}>
+          <BankBadge bank="Paga" />
+          <span className="h-8 w-px bg-primary-foreground/25" />
+          {hasPagaAccount ? (
+            <>
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-semibold truncate">{profile.paga_account_bank || 'Paga'}</p>
+                <p className="text-sm opacity-85 tracking-wide truncate">{profile.paga_account_number}</p>
+              </div>
+              <button
+                onClick={() => copyAccountNumber(profile.paga_account_number)}
+                className="p-2 hover:bg-primary-foreground/10 rounded-full transition-colors flex-shrink-0"
+                aria-label="Copy Paga account number"
+              >
+                <Copy className="w-4 h-4" />
+              </button>
+            </>
+          ) : (
+            <button
+              onClick={createPagaAccount}
+              disabled={creatingPaga}
+              className="flex-1 min-w-0 text-left flex items-center gap-2"
             >
-              <Copy className="w-4 h-4" />
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-semibold">Paga</p>
+                <p className="text-sm opacity-75 truncate">
+                  {creatingPaga ? 'Getting account number...' : 'Account number pending'}
+                </p>
+              </div>
+              {creatingPaga ? (
+                <Loader2 className="w-4 h-4 animate-spin flex-shrink-0 mr-2" />
+              ) : (
+                <Copy className="w-4 h-4 opacity-40 flex-shrink-0 mr-2" />
+              )}
             </button>
-          </>
-        ) : (
-          <div className="flex-1">
-            <p className="text-xs opacity-70">Account setup failed</p>
-            <button 
-              onClick={() => { retryCountRef.current = 0; createVirtualAccount(); }}
-              className="text-sm font-medium underline"
-            >
-              Tap to retry
-            </button>
-          </div>
-        )}
+          )}
+        </div>
       </div>
 
       {/* Action Buttons */}
       <div className="flex gap-3">
         <Button
           variant="secondary"
-          size="sm"
-          className="flex-1 bg-white/20 hover:bg-white/30 text-white border-0"
+          className="flex-1 h-11 rounded-2xl bg-primary-foreground/15 hover:bg-primary-foreground/25 text-primary-foreground border-0 font-semibold"
           onClick={() => navigate('/add-money')}
         >
-          <Plus className="w-4 h-4 mr-1" />
+          <Plus className="w-4 h-4 mr-1.5" />
           Add Money
         </Button>
         <Button
           variant="secondary"
-          size="sm"
-          className="flex-1 bg-white/20 hover:bg-white/30 text-white border-0"
+          className="flex-1 h-11 rounded-2xl bg-primary-foreground/15 hover:bg-primary-foreground/25 text-primary-foreground border-0 font-semibold"
           onClick={() => navigate('/history')}
         >
-          <History className="w-4 h-4 mr-1" />
+          <History className="w-4 h-4 mr-1.5" />
           History
         </Button>
       </div>

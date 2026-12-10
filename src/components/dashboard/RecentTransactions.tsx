@@ -7,6 +7,7 @@ import { useNavigate } from 'react-router-dom';
 import { format } from 'date-fns';
 import { withTimeout } from '@/lib/supabaseWithTimeout';
 import { TransactionReceipt } from '@/components/TransactionReceipt';
+import { getTransactionRecipient } from '@/lib/transactionRecipient';
 
 function cacheKey(userId: string) {
   return `recent_transactions_v1:${userId}`;
@@ -114,6 +115,9 @@ export function RecentTransactions({ refreshTick = 0 }: { refreshTick?: number }
       data: 'Data Purchase',
       electricity: 'Electricity Bill',
       tv: 'TV Subscription',
+      cable: 'TV Subscription',
+      exam: 'Exam Pin',
+      verification: 'Verification',
       transfer: 'Transfer',
       referral_bonus: 'Referral Bonus',
     };
@@ -144,7 +148,7 @@ export function RecentTransactions({ refreshTick = 0 }: { refreshTick?: number }
     return (
       <div className="px-4 pb-6">
         <div className="flex items-center justify-between mb-4">
-          <h3 className="text-sm font-semibold text-foreground">Recent Transactions</h3>
+          <h3 className="text-base font-bold text-foreground">Recent Transactions</h3>
         </div>
         <div className="bg-card rounded-xl p-6 text-center">
           <WifiOff className="w-8 h-8 text-muted-foreground mx-auto mb-2" />
@@ -166,7 +170,7 @@ export function RecentTransactions({ refreshTick = 0 }: { refreshTick?: number }
   return (
     <div className="px-4 pb-6">
       <div className="flex items-center justify-between mb-4">
-        <h3 className="text-sm font-semibold text-foreground">Recent Transactions</h3>
+        <h3 className="text-base font-bold text-foreground">Recent Transactions</h3>
         <button
           onClick={() => navigate('/history')}
           className="text-xs text-accent flex items-center gap-1"
@@ -181,42 +185,47 @@ export function RecentTransactions({ refreshTick = 0 }: { refreshTick?: number }
         </div>
       ) : (
         <div className="space-y-3">
-          {transactions.map((tx) => (
-            <div
-              key={tx.id}
-              onClick={() => setReceiptTx(tx)}
-              className="bg-card rounded-xl p-4 flex items-center gap-3 shadow-sm cursor-pointer active:scale-[0.98] transition-transform"
-            >
-              <div
-                className={`w-10 h-10 rounded-full flex items-center justify-center ${
-                  tx.type === 'credit'
-                    ? 'bg-green-100 text-green-600'
-                    : 'bg-red-100 text-red-600'
-                }`}
+          {transactions.map((tx) => {
+            const recipient = getTransactionRecipient(tx.metadata);
+            return (
+              <button
+                type="button"
+                key={tx.id}
+                onClick={() => setReceiptTx(tx)}
+                className="w-full text-left bg-card rounded-2xl p-3.5 flex items-center gap-3 shadow-sm border border-border/60 active:scale-[0.98] transition-transform"
               >
-                {tx.type === 'credit' ? (
-                  <ArrowDownLeft className="w-5 h-5" />
-                ) : (
-                  <ArrowUpRight className="w-5 h-5" />
-                )}
-              </div>
-              <div className="flex-1 min-w-0">
-                <p className="text-sm font-medium text-foreground truncate">
-                  {getCategoryLabel(tx.category)}
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  {format(new Date(tx.created_at), 'MMM d, h:mm a')}
-                </p>
-              </div>
-              <span
-                className={`text-sm font-semibold ${
-                  tx.type === 'credit' ? 'text-green-600' : 'text-red-600'
-                }`}
-              >
-                {formatAmount(tx.amount, tx.type)}
-              </span>
-            </div>
-          ))}
+                <div
+                  className={`w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0 ${
+                    tx.type === 'credit' ? 'bg-success/10 text-success' : 'bg-destructive/10 text-destructive'
+                  }`}
+                >
+                  {tx.type === 'credit' ? (
+                    <ArrowDownLeft className="w-5 h-5" />
+                  ) : (
+                    <ArrowUpRight className="w-5 h-5" />
+                  )}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-semibold text-foreground truncate">
+                    {getCategoryLabel(tx.category)}
+                  </p>
+                  {recipient && (
+                    <p className="text-xs font-medium text-foreground/80 truncate">To {recipient}</p>
+                  )}
+                  <p className="text-xs text-muted-foreground">
+                    {format(new Date(tx.created_at), 'MMM d, h:mm a')}
+                  </p>
+                </div>
+                <span
+                  className={`text-sm font-bold flex-shrink-0 ${
+                    tx.type === 'credit' ? 'text-success' : 'text-destructive'
+                  }`}
+                >
+                  {formatAmount(tx.amount, tx.type)}
+                </span>
+              </button>
+            );
+          })}
         </div>
       )}
 
@@ -232,7 +241,7 @@ export function RecentTransactions({ refreshTick = 0 }: { refreshTick?: number }
             transaction={{
               id: receiptTx.reference || receiptTx.id,
               date: new Date(receiptTx.created_at),
-              phoneNumber: m.phone_number || m.meter_number || m.smartcard_number || m.smart_card_number || m.id_number_masked || '',
+              phoneNumber: getTransactionRecipient(receiptTx.metadata),
               network: m.network || m.disco || m.provider_code || '',
               amount: Number(receiptTx.amount),
               type: typeMap[receiptTx.category] || 'data',

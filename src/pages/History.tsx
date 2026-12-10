@@ -1,3 +1,4 @@
+import { getTransactionRecipient } from '@/lib/transactionRecipient';
 import { useEffect, useState, useCallback } from 'react';
 import { MobileLayout } from '@/components/layout/MobileLayout';
 import { ArrowUpRight, ArrowDownLeft, Filter } from 'lucide-react';
@@ -295,7 +296,7 @@ export default function History() {
             transaction={{
               id: receiptTx.reference || receiptTx.id,
               date: new Date(receiptTx.created_at),
-              phoneNumber: m.phone_number || m.meter_number || m.smartcard_number || m.smart_card_number || m.id_number_masked || '',
+              phoneNumber: getTransactionRecipient(receiptTx.metadata),
               network: m.network || m.disco || m.provider_code || '',
               amount: Number(receiptTx.amount),
               type: typeMap[receiptTx.category] || 'data',
