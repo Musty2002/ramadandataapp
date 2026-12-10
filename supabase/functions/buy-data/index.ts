@@ -1,4 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import { cashbackForPlan, cashbackNote, creditCashback, loadCashbackRate } from '../_shared/cashback.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -139,7 +140,8 @@ Deno.serve(async (req) => {
     const reference = `DATA-${Date.now()}-${Math.random().toString(36).substring(2, 8).toUpperCase()}`
 
     // Create pending transaction first
-    const { data: transaction, error: txError } = await supabase
+    // Purchase records are written by the service client only; users cannot insert them.
+    const { data: transaction, error: txError } = await adminSupabase
       .from('transactions')
       .insert({
         user_id: userId,
@@ -285,6 +287,13 @@ Deno.serve(async (req) => {
 
     // Update transaction with API response using admin client
     const finalStatus = apiResponse?.status === 'success' ? 'completed' : 'pending'
+
+    // Cashback is earned on data only: the admin's rate for each gigabyte of the plan delivered.
+    const deliveredPlan = planUsed ?? plan
+    const cashbackAmount = cashbackForPlan(
+      [deliveredPlan.data_amount, deliveredPlan.display_name, deliveredPlan.name],
+      await loadCashbackRate(adminSupabase),
+    )
     const { error: updateError } = await adminSupabase
       .from('transactions')
       .update({ 
@@ -293,6 +302,7 @@ Deno.serve(async (req) => {
           ...baseTxMetadata,
           provider_used: planUsed?.provider ?? plan.provider,
           plan_used_id: planUsed?.id ?? plan.id,
+          cashback_amount: cashbackAmount,
           api_response: apiResponse
         }
       })
@@ -302,12 +312,17 @@ Deno.serve(async (req) => {
       console.error('Failed to update transaction status:', updateError)
     }
 
+    // Pending purchases get their cashback when the provider confirms delivery (data-webhook).
+    const cashbackEarned = finalStatus === 'completed' && !updateError
+      ? await creditCashback(adminSupabase, transaction.id)
+      : 0
+
     // Create notification using admin client
     if (finalStatus === 'completed') {
       await adminSupabase.from('notifications').insert({
         user_id: userId,
         title: 'Data Purchase Successful',
-        message: `${planUsed.display_name} has been sent to ${cleanPhone}`,
+        message: `${planUsed.display_name} has been sent to ${cleanPhone}.${cashbackNote(cashbackEarned)}`,
         type: 'success'
       })
     } else {
@@ -325,6 +340,7 @@ Deno.serve(async (req) => {
       success: true,
       reference,
       status: finalStatus,
+      cashback: cashbackEarned,
       message: finalStatus === 'completed' 
         ? `${planUsed.display_name} sent to ${cleanPhone}` 
         : 'Your data purchase is being processed'
@@ -465,8 +481,9 @@ async function callRgcDataAPI(plan: any, phoneNumber: string, reference: string)
       }
     }
 
-    // RGC returns various success indicators
+    // RGC returns various success indicators; the delivery status is nested under `data`
     const isSuccess = data.status === 'success' || data.status === 'completed' || 
+                      data.data?.status === 'success' || data.data?.status === 'completed' ||
                       data.message?.toLowerCase().includes('success') ||
                       (response.ok && !data.error && (data.transaction_id || data.id));
     

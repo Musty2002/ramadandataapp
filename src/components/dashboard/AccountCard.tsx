@@ -11,6 +11,8 @@ export function AccountCard() {
   const { profile, wallet, user, refreshProfile } = useAuth();
   const [showBalance, setShowBalance] = useState(true);
   const [liveBalance, setLiveBalance] = useState<number>(wallet?.balance || 0);
+  const [liveCashback, setLiveCashback] = useState<number>(Number(wallet?.cashback_balance) || 0);
+  const [redeeming, setRedeeming] = useState(false);
   const [creatingAccount, setCreatingAccount] = useState(false);
   const [retryScheduled, setRetryScheduled] = useState(false);
   const retryCountRef = useRef(0);
@@ -26,7 +28,10 @@ export function AccountCard() {
     if (wallet?.balance !== undefined) {
       setLiveBalance(wallet.balance);
     }
-  }, [wallet?.balance]);
+    if (wallet?.cashback_balance !== undefined) {
+      setLiveCashback(Number(wallet.cashback_balance) || 0);
+    }
+  }, [wallet?.balance, wallet?.cashback_balance]);
 
   // Clear scheduled retries on unmount
   useEffect(() => {
@@ -154,6 +159,10 @@ export function AccountCard() {
             const nextBalance = Number((payload.new as any).balance);
             if (Number.isFinite(nextBalance)) setLiveBalance(nextBalance);
           }
+          if (payload.new && (payload.new as any).cashback_balance !== undefined) {
+            const nextCashback = Number((payload.new as any).cashback_balance);
+            if (Number.isFinite(nextCashback)) setLiveCashback(nextCashback);
+          }
         }
       )
       .subscribe((status, err) => {
@@ -210,6 +219,30 @@ export function AccountCard() {
     }
   };
 
+  // Cashback is earned on data purchases; tapping it moves the whole amount into the wallet.
+  const redeemCashback = async () => {
+    if (redeeming) return;
+    if (liveCashback <= 0) {
+      toast({ title: 'No cashback yet', description: 'Buy data to earn cashback.' });
+      return;
+    }
+    setRedeeming(true);
+    const { data, error } = await supabase.rpc('redeem_cashback');
+    setRedeeming(false);
+    if (error) {
+      toast({
+        variant: 'destructive',
+        title: 'Could not move cashback',
+        description: error.message.includes('NO_CASHBACK') ? 'There is no cashback to move.' : 'Please try again.',
+      });
+      return;
+    }
+    const moved = Number(data) || 0;
+    setLiveCashback(0);
+    setLiveBalance((b) => b + moved);
+    toast({ title: 'Cashback moved', description: `${formatBalance(moved)} added to your wallet.` });
+  };
+
   const formatBalance = (balance: number) => {
     return new Intl.NumberFormat('en-NG', {
       style: 'currency',
@@ -234,20 +267,37 @@ export function AccountCard() {
       </div>
 
       {/* Balance Section */}
-      <div className="mb-4">
-        <p className="text-xs opacity-75 mb-0.5">Available Balance</p>
-        <div className="flex items-center gap-2">
-          <span className="text-3xl font-extrabold tracking-tight">
-            {showBalance ? formatBalance(liveBalance) : '₦ ****'}
-          </span>
-          <button
-            onClick={() => setShowBalance(!showBalance)}
-            className="p-1.5 hover:bg-primary-foreground/10 rounded-full transition-colors"
-            aria-label={showBalance ? 'Hide balance' : 'Show balance'}
-          >
-            {showBalance ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
-          </button>
+      <div className="mb-4 flex items-stretch gap-3">
+        <div className="min-w-0">
+          <p className="text-xs opacity-75 mb-0.5">Available Balance</p>
+          <div className="flex items-center gap-1">
+            <span className="text-2xl sm:text-3xl font-extrabold tracking-tight">
+              {showBalance ? formatBalance(liveBalance) : '₦ ****'}
+            </span>
+            <button
+              onClick={() => setShowBalance(!showBalance)}
+              className="p-1.5 hover:bg-primary-foreground/10 rounded-full transition-colors"
+              aria-label={showBalance ? 'Hide balance' : 'Show balance'}
+            >
+              {showBalance ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
+            </button>
+          </div>
         </div>
+        <span className="w-px bg-primary-foreground/25 flex-shrink-0" aria-hidden="true" />
+        <button
+          type="button"
+          onClick={redeemCashback}
+          disabled={redeeming}
+          className="min-w-0 text-left rounded-xl -my-1 py-1 px-1 hover:bg-primary-foreground/10 transition-colors"
+          aria-label={liveCashback > 0 ? 'Cashback balance, tap to move to wallet' : 'Cashback balance'}
+        >
+          <p className="text-xs opacity-75 mb-0.5">Cashback Balance</p>
+          <span className="flex items-center gap-1.5 text-lg sm:text-xl font-bold tracking-tight">
+            {showBalance ? formatBalance(liveCashback) : '₦ ****'}
+            {redeeming && <Loader2 className="w-4 h-4 animate-spin" />}
+          </span>
+          {liveCashback > 0 && <p className="text-[10px] opacity-75 leading-tight">Tap to move to wallet</p>}
+        </button>
       </div>
 
       {/* Bank accounts */}

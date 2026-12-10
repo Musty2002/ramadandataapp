@@ -8,6 +8,7 @@ import { useToast } from '@/hooks/use-toast';
 import { supabase } from '@/integrations/supabase/client';
 import { Loader2, UserPlus, Shield } from 'lucide-react';
 import { VerificationPricing } from '@/components/admin/VerificationPricing';
+import { DataCashback } from '@/components/admin/DataCashback';
 
 export default function AdminSettings() {
   const [email, setEmail] = useState('');
@@ -153,6 +154,7 @@ export default function AdminSettings() {
             </CardContent>
           </Card>
           <VerificationPricing />
+          <DataCashback />
         </div>
       </div>
     </AdminLayout>

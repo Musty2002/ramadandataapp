@@ -157,6 +157,7 @@ export default function History() {
       tv: 'TV Subscription',
       transfer: 'Transfer',
       referral_bonus: 'Referral Bonus',
+      cashback: 'Cashback',
     };
     return labels[category] || category;
   };

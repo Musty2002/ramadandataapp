@@ -7,3 +7,5 @@
 - Verify the provider signature in every payment webhook before reading its body; keep parsing and signature checks in a `_shared` module with tests.
 - Show pop-up images through `src/lib/popupImages.ts`: the bucket is private because the workspace blocks public buckets.
 - The phone app loads the hosted web build through `server.url` in `capacitor.config.ts`; keep `public/offline.html` self-contained (no bundler imports, plain ES5) because it is the only page shipped for the no-connection case, and remember new native plugins still need a store release.
+- Write `wallets` and `transactions` only with the service-role client or a `SECURITY DEFINER` database function: users have no insert/update policy on them, so a signed-in user can never edit a balance or forge a purchase record.
+- Credit data cashback only through `credit_data_cashback` (amount from `_shared/cashback.ts`, saved on the purchase record), called wherever a data purchase becomes completed, so it is paid once whether delivery is instant or confirmed by webhook.

@@ -22,6 +22,13 @@
       "when": 1796942274866,
       "tag": "0002_popup_images_read_policy",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796944120345,
+      "tag": "0003_data_cashback",
+      "breakpoints": true
     }
   ]
 }

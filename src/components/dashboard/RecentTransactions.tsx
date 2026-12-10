@@ -120,6 +120,7 @@ export function RecentTransactions({ refreshTick = 0 }: { refreshTick?: number }
       verification: 'Verification',
       transfer: 'Transfer',
       referral_bonus: 'Referral Bonus',
+      cashback: 'Cashback',
     };
     return labels[category] || category;
   };

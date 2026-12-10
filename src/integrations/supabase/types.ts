@@ -578,6 +578,7 @@ export type Database = {
       }
       referral_settings: {
         Row: {
+          cashback_per_gb: number
           id: string
           is_enabled: boolean
           min_funding_amount: number
@@ -588,6 +589,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          cashback_per_gb?: number
           id?: string
           is_enabled?: boolean
           min_funding_amount?: number
@@ -597,6 +599,7 @@ export type Database = {
           updated_by?: string | null
         }
         Update: {
+          cashback_per_gb?: number
           id?: string
           is_enabled?: boolean
           min_funding_amount?: number
@@ -755,6 +758,7 @@ export type Database = {
       wallets: {
         Row: {
           balance: number
+          cashback_balance: number
           created_at: string
           id: string
           updated_at: string
@@ -763,6 +767,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           balance?: number
+          cashback_balance?: number
           created_at?: string
           id?: string
           updated_at?: string
@@ -770,6 +775,7 @@ export type Database = {
         }
         Update: {
           balance?: number
+          cashback_balance?: number
           created_at?: string
           id?: string
           updated_at?: string
@@ -782,6 +788,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      credit_data_cashback: {
+        Args: { p_transaction_id: string }
+        Returns: number
+      }
       credit_wallet_deposit: {
         Args: {
           p_amount: number
@@ -811,6 +821,7 @@ export type Database = {
         }
         Returns: boolean
       }
+      redeem_cashback: { Args: Record<PropertyKey, never>; Returns: number }
     }
     Enums: {
       app_role: "admin" | "user"
@@ -826,6 +837,7 @@ export type Database = {
         | "cable"
         | "exam"
         | "verification"
+        | "cashback"
       transaction_status: "pending" | "completed" | "failed"
       transaction_type: "credit" | "debit"
     }
@@ -968,6 +980,7 @@ export const Constants = {
         "cable",
         "exam",
         "verification",
+        "cashback",
       ],
       transaction_status: ["pending", "completed", "failed"],
       transaction_type: ["credit", "debit"],

@@ -252,7 +252,8 @@ async function handlePurchaseCable(req: Request, supabase: any, userId: string) 
   const reference = `CABLE-${Date.now()}-${Math.random().toString(36).substring(2, 8).toUpperCase()}`
 
   // Create pending transaction
-  const { data: transaction, error: txError } = await supabase
+  // Purchase records are written by the service client only; users cannot insert them.
+  const { data: transaction, error: txError } = await adminSupabase
     .from('transactions')
     .insert({
       user_id: userId,

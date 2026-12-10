@@ -1,4 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import { cashbackNote, creditCashback } from '../_shared/cashback.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -71,8 +72,8 @@ Deno.serve(async (req) => {
     const isFailed = status === 'failed' || status === 'error' || status === 'unsuccessful'
 
     if (isSuccess) {
-      // Update transaction as success
-      await supabase
+      // Update transaction as success, only if it is still pending
+      const { data: claimed } = await supabase
         .from('transactions')
         .update({ 
           status: 'completed',
@@ -83,21 +84,33 @@ Deno.serve(async (req) => {
           }
         })
         .eq('id', transaction.id)
+        .eq('status', 'pending')
+        .select('id')
+
+      if (!claimed || claimed.length === 0) {
+        return new Response(JSON.stringify({ message: 'Already processed' }), {
+          status: 200,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+        })
+      }
+
+      // Data purchases earn their cashback once delivery is confirmed
+      const cashbackEarned = await creditCashback(supabase, transaction.id)
 
       // Send success notification
       const category = transaction.category === 'data' ? 'Data' : 'Airtime'
       await supabase.from('notifications').insert({
         user_id: transaction.user_id,
         title: `${category} Purchase Successful`,
-        message: transaction.description,
+        message: `${transaction.description}.${cashbackNote(cashbackEarned)}`,
         type: 'success'
       })
 
       console.log('Transaction marked as success:', reference)
 
     } else if (isFailed) {
-      // Update transaction as failed
-      await supabase
+      // Update transaction as failed, only if it is still pending (so it is refunded once)
+      const { data: claimed } = await supabase
         .from('transactions')
         .update({ 
           status: 'failed',
@@ -109,6 +122,15 @@ Deno.serve(async (req) => {
           }
         })
         .eq('id', transaction.id)
+        .eq('status', 'pending')
+        .select('id')
+
+      if (!claimed || claimed.length === 0) {
+        return new Response(JSON.stringify({ message: 'Already processed' }), {
+          status: 200,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+        })
+      }
 
       // Refund the user's wallet
       const { data: wallet, error: walletError } = await supabase
