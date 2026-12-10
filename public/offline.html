@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ramadan Data App</title>
+<style>
+  html, body { height: 100%; margin: 0; background: #000; color: #fff; font-family: -apple-system, Roboto, "Segoe UI", sans-serif; }
+  .wrap { height: 100%; display: -webkit-box; display: flex; -webkit-box-orient: vertical; flex-direction: column; -webkit-box-align: center; align-items: center; -webkit-box-pack: center; justify-content: center; text-align: center; padding: 0 32px; box-sizing: border-box; }
+  img { width: 112px; height: 112px; border-radius: 28px; margin-bottom: 28px; }
+  h1 { font-size: 20px; margin: 0 0 8px; }
+  p { font-size: 14px; line-height: 1.5; color: #9fb3d9; margin: 0 0 28px; }
+  button { background: #2563eb; color: #fff; border: 0; border-radius: 14px; padding: 14px 40px; font-size: 16px; font-weight: 600; }
+  button:active { opacity: 0.8; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <img src="app-icon-512.png" alt="">
+  <h1>No internet connection</h1>
+  <p>Ramadan Data App could not load. Check your connection and try again.</p>
+  <button type="button" id="retry">Try again</button>
+</div>
+<script>
+  var APP_URL = 'https://app.ramadandataapp.com.ng/';
+  function retry() { window.location.replace(APP_URL); }
+  document.getElementById('retry').addEventListener('click', retry);
+  window.addEventListener('online', retry);
+</script>
+</body>
+</html>

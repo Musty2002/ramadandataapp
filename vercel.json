@@ -27,6 +27,17 @@
       "has": [
         {
           "type": "host",
+          "value": "app.ramadandataapp.com.ng"
+        }
+      ],
+      "destination": "/dashboard",
+      "permanent": false
+    },
+    {
+      "source": "/",
+      "has": [
+        {
+          "type": "host",
           "value": "admin.ramadandataapp.com.ng"
         }
       ],

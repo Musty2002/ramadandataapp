@@ -4,15 +4,16 @@ const config: CapacitorConfig = {
   appId: 'com.ramadandata.app',
   appName: 'Ramadan Data',
   webDir: 'dist',
-  // PRODUCTION MODE: Load from bundled local assets (no server URL)
-  // This ensures fast startup and offline capability
-  // 
-  // FOR DEVELOPMENT: Uncomment the server block below for hot-reload:
-  // server: {
-  //   url: 'https://f2d268fb-d29f-46e2-885d-9cb4b456af13.lovableproject.com?forceHideBadge=true',
-  //   cleartext: true,
-  //   androidScheme: 'https'
-  // },
+  // The phone app loads its screens live from the hosted app, so screen changes
+  // reach users without a store update. Native plugin or icon changes still need one.
+  server: {
+    url: 'https://app.ramadandataapp.com.ng',
+    androidScheme: 'https',
+    // Bundled page shown when the hosted app cannot be reached (no internet).
+    errorPath: 'offline.html',
+  },
+  // Black behind the web view so nothing flashes white while the app loads.
+  backgroundColor: '#000000',
   plugins: {
     SplashScreen: {
       launchShowDuration: 2500,
