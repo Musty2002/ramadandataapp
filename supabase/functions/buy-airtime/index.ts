@@ -1,4 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import { confirmationUrl } from '../_shared/webhook-token.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -302,7 +303,8 @@ async function callIsquareAirtimeAPI(network: string, phoneNumber: string, amoun
     }
 
     const credentials = btoa(`${username}:${password}`)
-    const webhookUrl = `${Deno.env.get('SUPABASE_URL')}/functions/v1/data-webhook`
+    // Per-purchase address: only a caller holding it can confirm or fail this purchase
+    const webhookUrl = await confirmationUrl(Deno.env.get('SUPABASE_URL')!, Deno.env.get('DATA_WEBHOOK_SECRET'), reference)
 
     console.log('Calling iSquare Airtime API:', { network, networkId, phone: phoneNumber, amount })
 

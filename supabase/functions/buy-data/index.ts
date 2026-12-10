@@ -1,4 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import { confirmationUrl } from '../_shared/webhook-token.ts'
 import { cashbackForPlan, cashbackNote, creditCashback, loadCashbackRate } from '../_shared/cashback.ts'
 
 const corsHeaders = {
@@ -368,7 +369,8 @@ async function callIsquareDataAPI(plan: any, phoneNumber: string, reference: str
     }
 
     const credentials = btoa(`${username}:${password}`)
-    const webhookUrl = `${Deno.env.get('SUPABASE_URL')}/functions/v1/data-webhook`
+    // Per-purchase address: only a caller holding it can confirm or fail this purchase
+    const webhookUrl = await confirmationUrl(Deno.env.get('SUPABASE_URL')!, Deno.env.get('DATA_WEBHOOK_SECRET'), reference)
 
     console.log('Calling iSquare API:', { service_id: plan.service_id, plan_id: plan.plan_id, phone: phoneNumber })
 

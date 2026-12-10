@@ -1,5 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { cashbackNote, creditCashback } from '../_shared/cashback.ts'
+import { isValidReferenceToken, tokenFromUrl } from '../_shared/webhook-token.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -20,7 +21,6 @@ Deno.serve(async (req) => {
     )
 
     const body = await req.json()
-    console.log('Data webhook received:', JSON.stringify(body, null, 2))
 
     // Extract reference and status from webhook payload
     // Albarka format: { "request-id", status, response }
@@ -38,6 +38,24 @@ Deno.serve(async (req) => {
       })
     }
 
+    // Only the provider that was handed this purchase's address may confirm or fail it
+    const webhookSecret = Deno.env.get('DATA_WEBHOOK_SECRET')
+    if (!webhookSecret) {
+      console.error('DATA_WEBHOOK_SECRET is not set; refusing confirmation')
+      return new Response(JSON.stringify({ error: 'Not configured' }), {
+        status: 503,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+      })
+    }
+    if (!(await isValidReferenceToken(webhookSecret, String(reference), tokenFromUrl(req.url)))) {
+      console.warn('Refused confirmation with a missing or wrong token:', String(reference).slice(0, 60))
+      return new Response(JSON.stringify({ error: 'Unauthorized' }), {
+        status: 401,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+      })
+    }
+
+    console.log('Data webhook received:', JSON.stringify(body, null, 2))
     console.log('Processing webhook:', { reference, status, message, provider: body['request-id'] ? 'albarka' : 'other' })
 
     // Find the transaction by reference
