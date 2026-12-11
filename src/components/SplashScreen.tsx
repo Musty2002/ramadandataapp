@@ -69,10 +69,6 @@ const SplashScreen = ({ onComplete, minDisplayTime = 2000 }: SplashScreenProps) 
           </div>
         </div>
 
-        <p className="mt-2 text-[11px] sm:text-xs uppercase tracking-[0.35em] text-splash-foreground/60 animate-[fade-in_0.8s_ease-out_0.5s_both]">
-          Fast · Secure · Reliable
-        </p>
-
         {/* Loading line */}
         <div className="mt-10 w-40 h-[3px] rounded-full bg-splash-foreground/10 overflow-hidden animate-[fade-in_0.6s_ease-out_0.7s_both]">
           <div
