@@ -3,6 +3,14 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { Button } from '@/components/ui/button';
 import { Delete, AlertCircle, Fingerprint, Loader2 } from 'lucide-react';
 import { useBiometricAuth } from '@/hooks/useBiometricAuth';
+import { useAuth } from '@/hooks/useAuth';
+import { PinResetDialog } from '@/components/auth/PinResetDialog';
+import {
+  saveTransactionPin,
+  verifyTransactionPin,
+  isTransactionPinSetup,
+  clearTransactionPin,
+} from '@/lib/transactionPin';
 import logo from '@/assets/logo-mark.jpeg';
 
 interface TransactionPinDialogProps {
@@ -15,32 +23,9 @@ interface TransactionPinDialogProps {
 }
 
 const PIN_LENGTH = 4;
-const TRANSACTION_PIN_HASH_KEY = 'transaction_pin_hash';
 const BIOMETRIC_FOR_TRANSACTIONS_KEY = 'biometric_for_transactions';
 
-// Simple hash function for PIN (for local storage only)
-async function hashPin(pin: string): Promise<string> {
-  const encoder = new TextEncoder();
-  const data = encoder.encode(pin + 'rds_data_salt_2024');
-  const hashBuffer = await crypto.subtle.digest('SHA-256', data);
-  const hashArray = Array.from(new Uint8Array(hashBuffer));
-  return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
-}
-
-export async function verifyTransactionPin(pin: string): Promise<boolean> {
-  const storedHash = localStorage.getItem(TRANSACTION_PIN_HASH_KEY);
-  if (!storedHash) return false;
-  const inputHash = await hashPin(pin);
-  return storedHash === inputHash;
-}
-
-export function isTransactionPinSetup(): boolean {
-  return !!localStorage.getItem(TRANSACTION_PIN_HASH_KEY);
-}
-
-export function clearTransactionPin(): void {
-  localStorage.removeItem(TRANSACTION_PIN_HASH_KEY);
-}
+export { verifyTransactionPin, isTransactionPinSetup, clearTransactionPin };
 
 export function isBiometricForTransactionsEnabled(): boolean {
   return localStorage.getItem(BIOMETRIC_FOR_TRANSACTIONS_KEY) === 'true';
@@ -68,6 +53,8 @@ export function TransactionPinDialog({
   const [error, setError] = useState('');
   const [shake, setShake] = useState(false);
   const [biometricLoading, setBiometricLoading] = useState(false);
+  const [showPinReset, setShowPinReset] = useState(false);
+  const { user } = useAuth();
 
   const { 
     isAvailable: biometricAvailable, 
@@ -129,8 +116,7 @@ export function TransactionPinDialog({
         if (newPin.length === PIN_LENGTH) {
           // Validate confirmation
           if (newPin === pin) {
-            const hash = await hashPin(newPin);
-            localStorage.setItem(TRANSACTION_PIN_HASH_KEY, hash);
+            await saveTransactionPin(newPin);
             onComplete();
             onOpenChange(false);
           } else {
@@ -192,7 +178,8 @@ export function TransactionPinDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <>
+    <Dialog open={open && !showPinReset} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-xs sm:max-w-sm">
         <DialogHeader className="text-center">
           <div className="w-16 h-16 mx-auto mb-4 rounded-xl overflow-hidden shadow-md">
@@ -299,9 +286,25 @@ export function TransactionPinDialog({
               <Delete className="w-6 h-6" />
             </Button>
           </div>
+
+          {mode === 'verify' && user?.email && (
+            <button
+              type="button"
+              onClick={() => setShowPinReset(true)}
+              className="mt-4 mx-auto block text-sm font-medium text-primary"
+            >
+              Forgot PIN?
+            </button>
+          )}
         </div>
       </DialogContent>
     </Dialog>
+    <PinResetDialog
+      open={showPinReset}
+      onOpenChange={setShowPinReset}
+      email={user?.email ?? ''}
+    />
+    </>
   );
 }
 

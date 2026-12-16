@@ -44,7 +44,7 @@ const faqs = [
   },
   {
     question: 'How do I reset my transaction PIN?',
-    answer: 'Go to Profile > Security > Transaction PIN and disable/re-enable to set a new PIN.',
+    answer: 'Tap "Forgot PIN?" on the PIN screen, enter the 6-digit code sent to your email, then choose a new PIN.',
   },
 ];
 

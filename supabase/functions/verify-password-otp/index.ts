@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { findUserByEmail } from "../_shared/find-user-by-email.ts";
+import { parseOtpPurpose } from "../_shared/otp-purpose.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -14,9 +15,17 @@ serve(async (req) => {
   }
 
   try {
-    const { email, otp, newPassword } = await req.json();
+    const { email, otp, newPassword, purpose: rawPurpose } = await req.json();
+    const purpose = parseOtpPurpose(rawPurpose);
 
-    if (!email || !otp) {
+    if (!purpose || (purpose === "pin" && newPassword)) {
+      return new Response(
+        JSON.stringify({ error: "Invalid request" }),
+        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    if (!email || !otp || typeof email !== "string" || typeof otp !== "string") {
       return new Response(
         JSON.stringify({ error: "Email and OTP are required" }),
         { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
@@ -35,6 +44,7 @@ serve(async (req) => {
       .select("*")
       .eq("email", email.toLowerCase())
       .eq("otp_code", otp)
+      .eq("purpose", purpose)
       .eq("used", false)
       .gte("expires_at", new Date().toISOString())
       .order("created_at", { ascending: false })
@@ -50,6 +60,34 @@ serve(async (req) => {
       return new Response(
         JSON.stringify({ error: "Invalid or expired OTP code" }),
         { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    // A PIN reset code is used up the moment it is verified: the new PIN is
+    // saved on the phone, so there is no second server step to spend it on.
+    if (purpose === "pin") {
+      const { data: spent, error: spendError } = await supabaseAdmin
+        .from("password_reset_otps")
+        .update({ used: true })
+        .eq("id", otpRecord.id)
+        .eq("used", false)
+        .select("id");
+
+      if (spendError) {
+        console.error("Error marking OTP used:", spendError);
+        throw new Error("Failed to verify OTP");
+      }
+
+      if (!spent || spent.length === 0) {
+        return new Response(
+          JSON.stringify({ error: "Invalid or expired OTP code" }),
+          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
+      return new Response(
+        JSON.stringify({ success: true, verified: true, message: "OTP verified" }),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
 
@@ -94,6 +132,7 @@ serve(async (req) => {
         .from("password_reset_otps")
         .delete()
         .eq("email", email.toLowerCase())
+        .eq("purpose", "password")
         .neq("id", otpRecord.id);
 
       return new Response(

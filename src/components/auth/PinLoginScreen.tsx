@@ -11,6 +11,7 @@ import {
   isTransactionPinSetup,
 } from '@/components/auth/TransactionPinDialog';
 import { WhatsAppButton } from '@/components/dashboard/WhatsAppButton';
+import { PinResetDialog } from '@/components/auth/PinResetDialog';
 import defaultAvatar from '@/assets/default-avatar.png';
 
 interface StoredUserCredentials {
@@ -59,6 +60,7 @@ export function PinLoginScreen({ onSwitchToPassword, storedUser }: PinLoginScree
   const [shake, setShake] = useState(false);
   const [loading, setLoading] = useState(false);
   const [biometricLoading, setBiometricLoading] = useState(false);
+  const [showPinReset, setShowPinReset] = useState(false);
   
   const { signIn } = useAuth();
   const { toast } = useToast();
@@ -181,11 +183,9 @@ export function PinLoginScreen({ onSwitchToPassword, storedUser }: PinLoginScree
   };
 
   const handleForgotPin = () => {
-    toast({
-      title: 'Forgot PIN?',
-      description: 'Please login with your email and password to reset your PIN.',
-    });
-    onSwitchToPassword();
+    setError('');
+    setPin('');
+    setShowPinReset(true);
   };
 
   return (
@@ -308,6 +308,8 @@ export function PinLoginScreen({ onSwitchToPassword, storedUser }: PinLoginScree
         
         <WhatsAppButton />
       </div>
+
+      <PinResetDialog open={showPinReset} onOpenChange={setShowPinReset} email={storedUser.email} />
     </div>
   );
 }

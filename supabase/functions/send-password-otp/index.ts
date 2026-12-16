@@ -2,6 +2,7 @@ import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { Resend } from "https://esm.sh/resend@2.0.0";
 import { findUserByEmail } from "../_shared/find-user-by-email.ts";
+import { otpEmailCopy, parseOtpPurpose } from "../_shared/otp-purpose.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -17,14 +18,24 @@ serve(async (req) => {
   }
 
   try {
-    const { email } = await req.json();
+    const { email, purpose: rawPurpose } = await req.json();
+    const purpose = parseOtpPurpose(rawPurpose);
 
-    if (!email) {
+    if (!email || typeof email !== "string") {
       return new Response(
         JSON.stringify({ error: "Email is required" }),
         { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
+
+    if (!purpose) {
+      return new Response(
+        JSON.stringify({ error: "Invalid purpose" }),
+        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    const copy = otpEmailCopy(purpose);
 
     const supabaseAdmin = createClient(
       Deno.env.get("SUPABASE_URL") ?? "",
@@ -51,7 +62,8 @@ serve(async (req) => {
     await supabaseAdmin
       .from("password_reset_otps")
       .delete()
-      .eq("email", email.toLowerCase());
+      .eq("email", email.toLowerCase())
+      .eq("purpose", purpose);
 
     // Store the new OTP
     const { error: insertError } = await supabaseAdmin
@@ -59,6 +71,7 @@ serve(async (req) => {
       .insert({
         email: email.toLowerCase(),
         otp_code: otpCode,
+        purpose,
         expires_at: expiresAt.toISOString(),
       });
 
@@ -73,7 +86,7 @@ serve(async (req) => {
     const { data: emailData, error: emailError } = await resend.emails.send({
       from: "Ramadan Data <noreply@ramadandataapp.com.ng>",
       to: [email],
-      subject: "Password Reset Code - Ramadan Data",
+      subject: copy.subject,
       html: `
         <!DOCTYPE html>
         <html>
@@ -83,11 +96,11 @@ serve(async (req) => {
         </head>
         <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; background-color: #f4f4f5; padding: 40px 20px; margin: 0;">
           <div style="max-width: 400px; margin: 0 auto; background-color: #ffffff; border-radius: 12px; padding: 40px; box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);">
-            <h1 style="color: #18181b; font-size: 24px; font-weight: 600; text-align: center; margin: 0 0 8px 0;">Password Reset</h1>
+            <h1 style="color: #18181b; font-size: 24px; font-weight: 600; text-align: center; margin: 0 0 8px 0;">${copy.heading}</h1>
             <p style="color: #71717a; font-size: 14px; text-align: center; margin: 0 0 32px 0;">Ramadan Data App</p>
             
             <p style="color: #3f3f46; font-size: 14px; line-height: 1.6; margin: 0 0 24px 0;">
-              You requested to reset your password. Use the code below to complete the process:
+              ${copy.intro}
             </p>
             
             <div style="background-color: #f4f4f5; border-radius: 8px; padding: 20px; text-align: center; margin: 0 0 24px 0;">
@@ -117,7 +130,7 @@ serve(async (req) => {
     return new Response(
       JSON.stringify({ 
         success: true, 
-        message: "Password reset code sent to your email. Check your inbox."
+        message: "Reset code sent to your email. Check your inbox."
       }),
       { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );

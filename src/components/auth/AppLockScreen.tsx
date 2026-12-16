@@ -5,6 +5,7 @@ import { useBiometricAuth } from '@/hooks/useBiometricAuth';
 import { useToast } from '@/hooks/use-toast';
 import { verifyTransactionPin } from '@/components/auth/TransactionPinDialog';
 import { WhatsAppButton } from '@/components/dashboard/WhatsAppButton';
+import { PinResetDialog } from '@/components/auth/PinResetDialog';
 import defaultAvatar from '@/assets/default-avatar.png';
 
 interface StoredUserCredentials {
@@ -27,6 +28,7 @@ export function AppLockScreen({ storedUser, onUnlock, onLogout }: AppLockScreenP
   const [shake, setShake] = useState(false);
   const [loading, setLoading] = useState(false);
   const [biometricLoading, setBiometricLoading] = useState(false);
+  const [showPinReset, setShowPinReset] = useState(false);
 
   const { toast } = useToast();
 
@@ -213,14 +215,27 @@ export function AppLockScreen({ storedUser, onUnlock, onLogout }: AppLockScreenP
           ))}
         </div>
 
-        {/* Use password */}
-        <button
-          onClick={handleUsePassword}
-          className="text-primary font-semibold text-sm mt-5 mx-auto block"
-          disabled={loading}
-        >
-          Use password instead
-        </button>
+        {/* Forgot PIN / use password */}
+        <div className="mt-5 flex items-center justify-center gap-6">
+          <button
+            onClick={() => {
+              setError('');
+              setPin('');
+              setShowPinReset(true);
+            }}
+            className="text-primary font-semibold text-sm"
+            disabled={loading}
+          >
+            Forgot PIN?
+          </button>
+          <button
+            onClick={handleUsePassword}
+            className="text-primary font-semibold text-sm"
+            disabled={loading}
+          >
+            Use password instead
+          </button>
+        </div>
       </div>
 
       {/* Bottom actions */}
@@ -234,6 +249,8 @@ export function AppLockScreen({ storedUser, onUnlock, onLogout }: AppLockScreenP
         </button>
         <WhatsAppButton />
       </div>
+
+      <PinResetDialog open={showPinReset} onOpenChange={setShowPinReset} email={storedUser.email} />
     </div>
   );
 }
