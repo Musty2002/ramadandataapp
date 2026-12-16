@@ -361,6 +361,7 @@ export type Database = {
           expires_at: string
           id: string
           otp_code: string
+          purpose: string
           used: boolean | null
         }
         ComputedFields: never
@@ -370,6 +371,7 @@ export type Database = {
           expires_at: string
           id?: string
           otp_code: string
+          purpose?: string
           used?: boolean | null
         }
         Update: {
@@ -378,6 +380,7 @@ export type Database = {
           expires_at?: string
           id?: string
           otp_code?: string
+          purpose?: string
           used?: boolean | null
         }
         Relationships: []
