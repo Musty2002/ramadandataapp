@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { findUserByEmail } from "../_shared/find-user-by-email.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -62,8 +63,7 @@ serve(async (req) => {
       }
 
       // Find the user by email
-      const { data: userData, error: userError } = await supabaseAdmin.auth.admin.listUsers();
-      const user = userData?.users?.find(u => u.email?.toLowerCase() === email.toLowerCase());
+      const user = await findUserByEmail(supabaseAdmin, email);
 
       if (!user) {
         return new Response(
