@@ -124,15 +124,6 @@ export default function EditProfile() {
             />
           </div>
 
-          <div>
-            <Label htmlFor="accountNumber">Account Number</Label>
-            <Input
-              id="accountNumber"
-              value={profile?.account_number || ''}
-              disabled
-              className="mt-1 bg-muted"
-            />
-          </div>
         </div>
 
         {/* Save Button */}
