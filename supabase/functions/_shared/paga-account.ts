@@ -25,12 +25,18 @@ export type PagaResult =
   | { ok: true; created: boolean; account: PagaAccount }
   | { ok: false; status: number; error: string; code?: string }
 
+/** Aspfiy only accepts 11-digit local numbers (080...). Returns that form, or null when the number cannot be one. */
+export function pagaPhone(raw: string | null | undefined): string | null {
+  let digits = (raw || '').replace(/\D/g, '')
+  if (digits.length === 13 && digits.startsWith('234')) digits = `0${digits.slice(3)}`
+  else if (digits.length === 10 && /^[789]/.test(digits)) digits = `0${digits}`
+  return /^0[789]\d{9}$/.test(digits) ? digits : null
+}
+
 /** Why a profile cannot get a Paga account, or null when it can. */
 export function pagaSkipReason(profile: Pick<PagaProfile, 'is_blocked' | 'phone'>): { status: number; error: string } | null {
   if (profile.is_blocked) return { status: 403, error: 'Account suspended' }
-  if ((profile.phone || '').replace(/\D/g, '').length < 10) {
-    return { status: 400, error: 'A valid phone number is required for a Paga account' }
-  }
+  if (!pagaPhone(profile.phone)) return { status: 400, error: 'A valid phone number is required for a Paga account' }
   return null
 }
 
@@ -76,7 +82,7 @@ export async function ensurePagaAccount(supabase: SupabaseClient, profile: PagaP
         reference,
         firstName,
         lastName,
-        phone: (profile.phone || '').replace(/\D/g, ''),
+        phone: pagaPhone(profile.phone),
         webhookUrl: `${Deno.env.get('SUPABASE_URL')}/functions/v1/aspfiy-webhook`,
       }),
     })

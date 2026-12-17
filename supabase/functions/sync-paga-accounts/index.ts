@@ -15,6 +15,7 @@ const BodySchema = z.object({
   action: z.enum(['status', 'run']).default('run'),
   user_id: z.string().uuid().optional(),
   after: z.string().uuid().optional(),
+  pass: z.number().int().min(1).max(2).default(1),
 })
 
 const json = (body: unknown, status = 200) =>
@@ -32,6 +33,61 @@ async function counts(supabase: SupabaseClient) {
   ])
   if (total.error || withPaga.error) throw total.error || withPaga.error
   return { total: total.count ?? 0, with_paga: withPaga.count ?? 0, missing: (total.count ?? 0) - (withPaga.count ?? 0) }
+}
+
+/**
+ * Creates accounts for one batch of users without one, in user_id order so every call moves forward,
+ * then asks for the next batch. After the last batch a second pass retries users the provider refused.
+ */
+async function runBatch(
+  supabase: SupabaseClient,
+  supabaseUrl: string,
+  cronSecret: string | null,
+  after: string | undefined,
+  pass: number,
+) {
+  let query = supabase
+    .from('profiles')
+    .select(PAGA_PROFILE_COLUMNS)
+    .is('paga_account_number', null)
+    .order('user_id', { ascending: true })
+    .limit(BATCH_SIZE)
+  if (after) query = query.gt('user_id', after)
+  const { data: batch, error: batchError } = await query
+  if (batchError) throw batchError
+
+  let created = 0
+  let skipped = 0
+  const failed: { user_id: string; error: string }[] = []
+  for (const row of (batch ?? []) as unknown as PagaProfile[]) {
+    if (pagaSkipReason(row)) { skipped += 1; continue }
+    const result = await ensurePagaAccount(supabase, row)
+    if (result.ok === false) {
+      if (result.code === 'not_configured') { console.error(result.error); return }
+      failed.push({ user_id: row.user_id, error: result.error })
+    } else if (result.created) created += 1
+    await new Promise((resolve) => setTimeout(resolve, PAUSE_MS))
+  }
+
+  const last = batch && batch.length === BATCH_SIZE ? (batch[batch.length - 1] as unknown as PagaProfile).user_id : null
+  // Stop when the provider refuses several users in a row, so an outage is not hammered
+  const providerDown = failed.length >= 5 && created === 0
+  let next: { after?: string; pass: number } | null = null
+  if (cronSecret && !providerDown) {
+    if (last) next = { after: last, pass }
+    else if (pass < 2) next = { pass: pass + 1 }
+  }
+  if (failed.length) console.warn('Paga accounts not created:', JSON.stringify(failed))
+  console.log(`sync-paga-accounts: pass ${pass}, created ${created}, skipped ${skipped}, failed ${failed.length}, continues ${!!next}`)
+
+  if (next) {
+    const res = await fetch(`${supabaseUrl}/functions/v1/sync-paga-accounts`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-cron-secret': cronSecret! },
+      body: JSON.stringify({ action: 'run', ...next }),
+    })
+    await res.body?.cancel()
+  }
 }
 
 Deno.serve(async (req) => {
@@ -59,7 +115,7 @@ Deno.serve(async (req) => {
 
     const parsed = BodySchema.safeParse(await req.json().catch(() => ({})))
     if (!parsed.success) return json({ error: parsed.error.flatten().fieldErrors }, 400)
-    const { action, user_id, after } = parsed.data
+    const { action, user_id, after, pass } = parsed.data
 
     if (action === 'status') return json({ success: true, ...(await counts(supabase)) })
 
@@ -73,48 +129,12 @@ Deno.serve(async (req) => {
       return json({ success: true, created: result.created })
     }
 
-    // A batch of users without one, in user_id order so every run moves forward and the chain always ends
-    let query = supabase
-      .from('profiles')
-      .select(PAGA_PROFILE_COLUMNS)
-      .is('paga_account_number', null)
-      .order('user_id', { ascending: true })
-      .limit(BATCH_SIZE)
-    if (after) query = query.gt('user_id', after)
-    const { data: batch, error: batchError } = await query
-    if (batchError) throw batchError
-
-    let created = 0
-    let skipped = 0
-    const failed: { user_id: string; error: string }[] = []
-    for (const row of (batch ?? []) as unknown as PagaProfile[]) {
-      if (pagaSkipReason(row)) { skipped += 1; continue }
-      const result = await ensurePagaAccount(supabase, row)
-      if (result.ok === false) {
-        if (result.code === 'not_configured') return json({ error: result.error }, 503)
-        failed.push({ user_id: row.user_id, error: result.error })
-      } else if (result.created) created += 1
-      await new Promise((resolve) => setTimeout(resolve, PAUSE_MS))
-    }
-
-    const last = batch && batch.length === BATCH_SIZE ? (batch[batch.length - 1] as unknown as PagaProfile).user_id : null
-    // Stop when the provider refuses a whole batch, so a provider outage is not hammered
-    const providerDown = failed.length > 0 && created === 0
-    const continues = !!last && !!cronSecret && !providerDown
-    if (failed.length) console.warn('Paga accounts not created:', JSON.stringify(failed))
-    console.log(`sync-paga-accounts: created ${created}, skipped ${skipped}, failed ${failed.length}, continues ${continues}`)
-
-    if (continues) {
-      const next = fetch(`${supabaseUrl}/functions/v1/sync-paga-accounts`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-cron-secret': cronSecret! },
-        body: JSON.stringify({ action: 'run', after: last }),
-      }).then((r) => r.body?.cancel()).catch((e) => console.error('Could not continue Paga sync:', e))
-      // @ts-ignore EdgeRuntime exists in the deployed runtime
-      if (typeof EdgeRuntime !== 'undefined') EdgeRuntime.waitUntil(next)
-    }
-
-    return json({ success: true, created, skipped, failed: failed.length, continues })
+    // The rest runs after the reply, so callers (and the previous batch) never wait on it
+    const work = runBatch(supabase, supabaseUrl, cronSecret, after, pass)
+      .catch((e) => console.error('sync-paga-accounts batch error:', e))
+    // @ts-ignore EdgeRuntime exists in the deployed runtime
+    if (typeof EdgeRuntime !== 'undefined') EdgeRuntime.waitUntil(work)
+    return json({ success: true, started: true }, 202)
   } catch (error) {
     console.error('sync-paga-accounts error:', error)
     return json({ error: 'Internal server error' }, 500)

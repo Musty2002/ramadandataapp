@@ -36,13 +36,8 @@ export function PagaAccounts() {
     }
     toast({
       title: 'Creating Paga accounts',
-      description: data.continues ? 'This continues in the background. The count below updates as it goes.' : `${data.created} created.`,
+      description: 'This continues in the background. The count below updates as it goes.',
     });
-    await loadCounts();
-    if (!data.continues) {
-      setRunning(false);
-      return;
-    }
     // Refresh the count for two minutes while the rest are created in the background
     let ticks = 0;
     timerRef.current = window.setInterval(() => {
