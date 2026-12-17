@@ -29,6 +29,13 @@
       "when": 1796944120345,
       "tag": "0003_data_cashback",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797468679183,
+      "tag": "0004_paga_account_on_signup",
+      "breakpoints": true
     }
   ]
 }

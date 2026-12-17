@@ -10,3 +10,4 @@
 - Write `wallets` and `transactions` only with the service-role client or a `SECURITY DEFINER` database function: users have no insert/update policy on them, so a signed-in user can never edit a balance or forge a purchase record.
 - Credit data cashback only through `credit_data_cashback` (amount from `_shared/cashback.ts`, saved on the purchase record), called wherever a data purchase becomes completed, so it is paid once whether delivery is instant or confirmed by webhook.
 - Give providers the delivery-confirmation address from `_shared/webhook-token.ts` (`confirmationUrl`), never the bare `data-webhook` URL: the function refuses any call whose token does not match the purchase reference, so nobody can fail or complete someone's purchase by guessing its reference.
+- Reserve Paga accounts only through `ensurePagaAccount` in `_shared/paga-account.ts`, so the user's own request, the sign-up trigger and the admin backfill apply the same skip rules and reference.
