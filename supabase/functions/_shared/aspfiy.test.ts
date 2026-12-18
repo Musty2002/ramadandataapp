@@ -44,11 +44,19 @@ describe('Aspfiy deposit payload', () => {
     expect(parseAspfiyAmount('1,500.00')).toBe(1500)
     expect(parseAspfiyAmount('NGN 2,000')).toBe(2000)
     expect(parseAspfiyAmount(350)).toBe(350)
+    expect(parseAspfiyAmount('₦1,500 x2')).toBeNaN()
+    expect(parseAspfiyAmount('1.500,00')).toBeNaN()
+    expect(parseAspfiyAmount('-500')).toBeNaN()
     expect(parseAspfiyDeposit({ ...payment, data: { ...payment.data, amount: '10,000.50' } })?.amount).toBe(10000.5)
   })
   test('accepts the event and type in any letter case and either spelling', () => {
     expect(parseAspfiyDeposit({ ...payment, event: 'payment_notification' })?.amount).toBe(1500)
     expect(parseAspfiyDeposit({ ...payment, data: { ...payment.data, type: 'reserved_account_transaction' } })?.amount).toBe(1500)
+  })
+  test('does not credit other events or types that merely look similar', () => {
+    expect(parseAspfiyDeposit({ ...payment, event: 'PAYMENT_NOTIFICATION_REVERSAL' })).toBeNull()
+    expect(parseAspfiyDeposit({ ...payment, data: { ...payment.data, type: 'RESERVED_ACCOUNT_REVERSAL' } })).toBeNull()
+    expect(parseAspfiyDeposit({ ...payment, data: { ...payment.data, reference: undefined, aspfiy_ref: 'IB1' } })).toBeNull()
   })
   test('ignores transfers and other events', () => {
     expect(parseAspfiyDeposit({ event: 'DISBURSEMENT', data: { type: 'TRANSFER_NOTIFICATION', reference: 'X', amount: 100 } })).toBeNull()

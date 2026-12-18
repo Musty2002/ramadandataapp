@@ -34,7 +34,16 @@ Deno.serve(async (req) => {
     if (!isValidAspfiySignature(signature, secretKey)) {
       console.warn('Aspfiy webhook rejected: bad signature')
       // The contents are not trusted, so they are not kept
-      await record(supabase, { outcome: 'rejected_signature', detail: signature ? 'Signature did not match' : 'No signature sent' })
+      // At most one such record a minute, so unsigned traffic cannot fill the table
+      const { count } = await supabase
+        .from('payment_webhook_events')
+        .select('id', { count: 'exact', head: true })
+        .eq('provider', 'aspfiy')
+        .eq('outcome', 'rejected_signature')
+        .gt('created_at', new Date(Date.now() - 60_000).toISOString())
+      if (!count) {
+        await record(supabase, { outcome: 'rejected_signature', detail: signature ? 'Signature did not match' : 'No signature sent' })
+      }
       return json({ error: 'Invalid signature' }, 401)
     }
 

@@ -29,8 +29,9 @@ export function isValidAspfiySignature(signature: string | null | undefined, sec
 export function parseAspfiyAmount(value: unknown): number {
   if (typeof value === 'number') return Number.isFinite(value) ? value : NaN
   if (typeof value !== 'string') return NaN
-  const cleaned = value.replace(/[^0-9.\-]/g, '')
-  return cleaned ? Number(cleaned) : NaN
+  // One plain number only, with optional thousands commas and a currency word or sign around it
+  const match = value.trim().match(/^(?:NGN|N|₦)?\s*(\d{1,3}(?:,\d{3})+|\d+)(\.\d+)?\s*(?:NGN)?$/i)
+  return match ? Number(match[1].replace(/,/g, '') + (match[2] || '')) : NaN
 }
 
 /** Returns the deposit carried by a reserved-account payment webhook, or null for anything else. */
@@ -42,9 +43,11 @@ export function parseAspfiyDeposit(body: unknown): AspfiyDeposit | null {
   // Money leaving the business (DISBURSEMENT / TRANSFER_NOTIFICATION) must never credit a wallet.
   const event = String(payload?.event ?? '').toUpperCase()
   const type = String(data.type ?? '').toUpperCase()
-  if (!event.startsWith('PAYMENT_NOTIF') || !type.startsWith('RESERVED_ACCOUNT')) return null
+  const isPayment = event === 'PAYMENT_NOTIFIFICATION' || event === 'PAYMENT_NOTIFICATION'
+  if (!isPayment || type !== 'RESERVED_ACCOUNT_TRANSACTION') return null
 
-  const rawReference = data.reference ?? data.aspfiy_ref
+  // Only the transaction reference identifies a payment; a second id would let one payment be credited twice
+  const rawReference = data.reference
   const reference = typeof rawReference === 'string' || typeof rawReference === 'number' ? String(rawReference).trim() : ''
   const amount = parseAspfiyAmount(data.amount)
   if (!reference || !Number.isFinite(amount) || amount <= 0) return null

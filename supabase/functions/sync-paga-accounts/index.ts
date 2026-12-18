@@ -121,6 +121,8 @@ Deno.serve(async (req) => {
 
     if (action === 'status') return json({ success: true, ...(await counts(supabase)) })
 
+    if (account === 'palmpay' && !user_id) return json({ error: 'user_id is required for a PalmPay account' }, 400)
+
     // One user's PalmPay account (support / diagnosis)
     if (user_id && account === 'palmpay') {
       const { data: profile } = await supabase
