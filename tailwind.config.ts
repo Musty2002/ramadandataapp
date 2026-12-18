@@ -55,6 +55,16 @@ export default {
           DEFAULT: "hsl(var(--warning))",
           foreground: "hsl(var(--warning-foreground))",
         },
+        lock: {
+          DEFAULT: "hsl(var(--lock))",
+          foreground: "hsl(var(--lock-foreground))",
+          muted: "hsl(var(--lock-muted))",
+          key: "hsl(var(--lock-key))",
+          "key-active": "hsl(var(--lock-key-active))",
+          accent: "hsl(var(--lock-accent))",
+          line: "hsl(var(--lock-line))",
+        },
+        whatsapp: "hsl(var(--whatsapp))",
         splash: {
           DEFAULT: "hsl(var(--splash))",
           foreground: "hsl(var(--splash-foreground))",

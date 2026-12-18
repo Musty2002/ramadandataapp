@@ -247,7 +247,8 @@ export function RecentTransactions({ refreshTick = 0 }: { refreshTick?: number }
               amount: Number(receiptTx.amount),
               type: typeMap[receiptTx.category] || 'data',
               dataPlan: m.plan_name || m.display_name || undefined,
-              description: `${receiptTx.description} • ${receiptTx.status}`,
+              description: receiptTx.description,
+              status: receiptTx.status,
             }}
           />
         );

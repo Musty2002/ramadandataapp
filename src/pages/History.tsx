@@ -1,5 +1,5 @@
 import { getTransactionRecipient } from '@/lib/transactionRecipient';
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useRef } from 'react';
 import { MobileLayout } from '@/components/layout/MobileLayout';
 import { ArrowUpRight, ArrowDownLeft, Filter } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
@@ -60,10 +60,13 @@ export default function History() {
     }
   }, [user?.id]);
 
+  // Read through a ref so a refreshed list or session does not start the fetch again
+  const hasTransactionsRef = useRef(false);
+  hasTransactionsRef.current = transactions.length > 0;
+
   const fetchTransactions = useCallback(async () => {
-    if (!user) return;
-    const hasExisting = transactions.length > 0;
-    if (!hasExisting) setLoading(true);
+    if (!user?.id) return;
+    if (!hasTransactionsRef.current) setLoading(true);
     let query = supabase
       .from('transactions')
       .select('*')
@@ -92,7 +95,7 @@ export default function History() {
     } finally {
       setLoading(false);
     }
-  }, [user, filter, transactions.length]);
+  }, [user?.id, filter]);
 
   useEffect(() => {
     fetchTransactions();
@@ -302,7 +305,8 @@ export default function History() {
               amount: Number(receiptTx.amount),
               type: typeMap[receiptTx.category] || 'data',
               dataPlan: m.plan_name || m.display_name || undefined,
-              description: `${receiptTx.description} • ${receiptTx.status}`,
+              description: receiptTx.description,
+              status: receiptTx.status,
             }}
           />
         );

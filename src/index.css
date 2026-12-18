@@ -57,6 +57,15 @@
     --splash: 0 0% 0%;
     --splash-foreground: 0 0% 100%;
     --brand-glow: 205 100% 52%;
+    /* App lock screen (midnight navy) */
+    --lock: 218 62% 8%;
+    --lock-foreground: 0 0% 100%;
+    --lock-muted: 215 25% 78%;
+    --lock-key: 216 34% 21%;
+    --lock-key-active: 216 34% 28%;
+    --lock-accent: 38 78% 70%;
+    --lock-line: 216 30% 24%;
+    --whatsapp: 142 70% 49%;
     --palmpay: 262 83% 58%;
     --paga: 22 95% 55%;
     --gradient-wallet: radial-gradient(120% 90% at 100% 0%, hsl(197 100% 52%) 0%, hsl(214 92% 42%) 38%, hsl(224 86% 26%) 100%);

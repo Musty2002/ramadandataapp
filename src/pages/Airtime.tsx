@@ -67,6 +67,7 @@ interface LastTransaction {
   network: string;
   amount: number;
   type: 'airtime';
+  status: string;
 }
 
 export default function Airtime() {
@@ -267,6 +268,7 @@ export default function Airtime() {
           network: selectedNetwork!,
           amount: amountValue,
           type: 'airtime',
+          status: data.status || 'pending',
         });
         setShowReceipt(true);
 

@@ -385,6 +385,43 @@ export type Database = {
         }
         Relationships: []
       }
+      payment_webhook_events: {
+        Row: {
+          amount: number | null
+          created_at: string
+          detail: string | null
+          id: string
+          outcome: string
+          payload: Json | null
+          provider: string
+          reference: string | null
+          user_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          amount?: number | null
+          created_at?: string
+          detail?: string | null
+          id?: string
+          outcome: string
+          payload?: Json | null
+          provider: string
+          reference?: string | null
+          user_id?: string | null
+        }
+        Update: {
+          amount?: number | null
+          created_at?: string
+          detail?: string | null
+          id?: string
+          outcome?: string
+          payload?: Json | null
+          provider?: string
+          reference?: string | null
+          user_id?: string | null
+        }
+        Relationships: []
+      }
       plan_price_history: {
         Row: {
           created_at: string

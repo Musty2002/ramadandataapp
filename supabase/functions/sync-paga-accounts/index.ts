@@ -1,6 +1,7 @@
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2'
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors'
 import { z } from 'npm:zod@3'
+import { ensurePalmpayAccount, PALMPAY_PROFILE_COLUMNS, type PalmpayProfile } from '../_shared/palmpay-account.ts'
 import { ensurePagaAccount, PAGA_PROFILE_COLUMNS, pagaSkipReason, type PagaProfile } from '../_shared/paga-account.ts'
 
 // Gives Paga accounts to users who have none. Called three ways:
@@ -14,6 +15,7 @@ const PAUSE_MS = 250
 const BodySchema = z.object({
   action: z.enum(['status', 'run']).default('run'),
   user_id: z.string().uuid().optional(),
+  account: z.enum(['paga', 'palmpay']).default('paga'),
   after: z.string().uuid().optional(),
   pass: z.number().int().min(1).max(2).default(1),
 })
@@ -115,9 +117,19 @@ Deno.serve(async (req) => {
 
     const parsed = BodySchema.safeParse(await req.json().catch(() => ({})))
     if (!parsed.success) return json({ error: parsed.error.flatten().fieldErrors }, 400)
-    const { action, user_id, after, pass } = parsed.data
+    const { action, user_id, account, after, pass } = parsed.data
 
     if (action === 'status') return json({ success: true, ...(await counts(supabase)) })
+
+    // One user's PalmPay account (support / diagnosis)
+    if (user_id && account === 'palmpay') {
+      const { data: profile } = await supabase
+        .from('profiles').select(PALMPAY_PROFILE_COLUMNS).eq('user_id', user_id).maybeSingle()
+      if (!profile) return json({ error: 'Profile not found' }, 404)
+      const result = await ensurePalmpayAccount(supabase, profile as unknown as PalmpayProfile)
+      if (result.ok === false) return json({ error: result.error }, result.status)
+      return json({ success: true, created: result.created })
+    }
 
     // One user (sign-up)
     if (user_id) {

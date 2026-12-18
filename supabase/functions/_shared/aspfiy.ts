@@ -25,16 +25,28 @@ export function isValidAspfiySignature(signature: string | null | undefined, sec
   return expected.length === received.length && timingSafeEqual(expected, received)
 }
 
+/** Reads an amount the provider may send as a number or as text such as "1,500.00" or "NGN 1,500". */
+export function parseAspfiyAmount(value: unknown): number {
+  if (typeof value === 'number') return Number.isFinite(value) ? value : NaN
+  if (typeof value !== 'string') return NaN
+  const cleaned = value.replace(/[^0-9.\-]/g, '')
+  return cleaned ? Number(cleaned) : NaN
+}
+
 /** Returns the deposit carried by a reserved-account payment webhook, or null for anything else. */
 export function parseAspfiyDeposit(body: unknown): AspfiyDeposit | null {
   const payload = body as Record<string, any> | null
   const data = payload?.data
-  // The provider's docs spell the event both ways.
-  const isPayment = payload?.event === 'PAYMENT_NOTIFIFICATION' || payload?.event === 'PAYMENT_NOTIFICATION'
-  if (!isPayment || !data || data.type !== 'RESERVED_ACCOUNT_TRANSACTION') return null
+  if (!data || typeof data !== 'object') return null
+  // The provider's docs spell the event two ways (PAYMENT_NOTIFIFICATION / PAYMENT_NOTIFICATION).
+  // Money leaving the business (DISBURSEMENT / TRANSFER_NOTIFICATION) must never credit a wallet.
+  const event = String(payload?.event ?? '').toUpperCase()
+  const type = String(data.type ?? '').toUpperCase()
+  if (!event.startsWith('PAYMENT_NOTIF') || !type.startsWith('RESERVED_ACCOUNT')) return null
 
-  const reference = typeof data.reference === 'string' || typeof data.reference === 'number' ? String(data.reference).trim() : ''
-  const amount = Number(data.amount)
+  const rawReference = data.reference ?? data.aspfiy_ref
+  const reference = typeof rawReference === 'string' || typeof rawReference === 'number' ? String(rawReference).trim() : ''
+  const amount = parseAspfiyAmount(data.amount)
   if (!reference || !Number.isFinite(amount) || amount <= 0) return null
 
   const payerName = [data.payer?.first_name, data.payer?.last_name]
@@ -42,10 +54,11 @@ export function parseAspfiyDeposit(body: unknown): AspfiyDeposit | null {
     .map((part: string) => part.trim())
     .join(' ')
 
+  const accountNumber = data.account?.account_number
   return {
     reference,
-    merchantReference: data.merchant_reference ? String(data.merchant_reference) : null,
-    accountNumber: data.account?.account_number ? String(data.account.account_number) : null,
+    merchantReference: data.merchant_reference ? String(data.merchant_reference).trim() : null,
+    accountNumber: accountNumber ? String(accountNumber).replace(/\D/g, '') || null : null,
     amount,
     payerName: payerName || null,
   }

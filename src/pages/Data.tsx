@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { MobileLayout } from '@/components/layout/MobileLayout';
-import { ArrowLeft, Check, Loader2, ChevronRight, ChevronLeft, RefreshCw, WifiOff, AlertTriangle } from 'lucide-react';
+import { ArrowLeft, Check, Loader2, ChevronRight, RefreshCw, WifiOff, AlertTriangle, Pencil, Clock } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -45,7 +45,13 @@ interface DataPlan {
   category: string;
 }
 
-type Step = 'network' | 'category' | 'plan' | 'confirm';
+type Step = 'network' | 'plan' | 'confirm';
+
+const STEPS: { id: Step; label: string }[] = [
+  { id: 'network', label: 'Number' },
+  { id: 'plan', label: 'Plan' },
+  { id: 'confirm', label: 'Confirm' },
+];
 
 const NETWORK_PREFIXES: Record<string, string[]> = {
   mtn: ['0803', '0806', '0703', '0706', '0810', '0813', '0814', '0816', '0903', '0906', '0913', '0916', '0704', '07025', '07026'],
@@ -131,6 +137,7 @@ export default function Data() {
     amount: number;
     type: 'data';
     dataPlan: string;
+    status: string;
   } | null>(null);
   
   // PIN verification state
@@ -141,7 +148,7 @@ export default function Data() {
   const { recipients, saveRecipient, removeRecipient } = useRecentRecipients('data');
 
   const handlePickFromContacts = ({ phone, name }: { phone: string; name?: string }) => {
-    setPhoneNumber(phone);
+    applyPhone(phone);
     if (name) saveRecipient(phone, name);
   };
 
@@ -226,12 +233,27 @@ export default function Data() {
     }
   }, [resetTimeout, selectedNetwork, fetchPlans]);
 
-  const handleNetworkSelect = (networkId: string) => {
-    setSelectedNetwork(networkId);
-    setStep('category');
+  // The number the plan is sent to; a detected network replaces the choice only when the detection changes
+  const lastDetectedRef = useRef<string | null>(null);
+  const phoneInputRef = useRef<HTMLInputElement>(null);
+  const applyPhone = (value: string) => {
+    const digits = value.replace(/\D/g, '').slice(0, 11);
+    setPhoneNumber(digits);
+    const detected = detectNetwork(digits);
+    if (detected && detected !== lastDetectedRef.current) setSelectedNetwork(detected);
+    lastDetectedRef.current = detected;
   };
 
   const handleCategorySelect = (category: string) => {
+    if (phoneNumber.length !== 11) {
+      toast({
+        variant: 'destructive',
+        title: 'Enter the phone number',
+        description: 'Type the full 11-digit number before choosing a plan.',
+      });
+      phoneInputRef.current?.focus();
+      return;
+    }
     setSelectedCategory(category);
     setStep('plan');
   };
@@ -243,11 +265,8 @@ export default function Data() {
 
   const handleBack = () => {
     switch (step) {
-      case 'category':
-        setStep('network');
-        break;
       case 'plan':
-        setStep('category');
+        setStep('network');
         setSelectedCategory(null);
         break;
       case 'confirm':
@@ -353,6 +372,7 @@ export default function Data() {
           amount: selectedPlan!.selling_price,
           type: 'data',
           dataPlan: selectedPlan!.display_name || selectedPlan!.data_amount || selectedPlan!.name,
+          status: data.status || 'pending',
         });
         setShowReceipt(true);
         
@@ -393,6 +413,7 @@ export default function Data() {
     setPhoneNumber('');
     setStep('network');
     setSelectedNetwork(null);
+    lastDetectedRef.current = null;
     navigate('/history');
   };
 
@@ -407,48 +428,56 @@ export default function Data() {
   const filteredPlans = plans.filter(p => getPlanGroup(p) === selectedCategory);
 
 
-  const getStepTitle = () => {
-    switch (step) {
-      case 'network': return 'Enter Phone Number';
-      case 'category': return 'Select Category';
-      case 'plan': return 'Select Data Plan';
-      case 'confirm': return 'Confirm Purchase';
-    }
-  };
-
+  const stepTitle = { network: 'Buy Data', plan: 'Choose a Plan', confirm: 'Confirm Purchase' }[step];
+  const stepIndex = STEPS.findIndex((item) => item.id === step);
   const networkData = networks.find(n => n.id === selectedNetwork);
+  const planCount = (category: string) => plans.filter(p => getPlanGroup(p) === category).length;
+  const planTitle = (plan: DataPlan) => plan.display_name || plan.data_amount || plan.name;
 
   return (
     <MobileLayout showNav={false}>
       <div className="safe-area-top">
         {/* Header */}
-        <div className="flex items-center gap-4 px-4 py-4">
-          <button onClick={handleBack} className="p-2 -ml-2">
+        <div className="flex items-center gap-3 px-4 pt-4 pb-3">
+          <button
+            onClick={handleBack}
+            aria-label="Go back"
+            className="w-10 h-10 rounded-full bg-card border border-border shadow-sm flex items-center justify-center active:scale-95 transition-transform"
+          >
             <ArrowLeft className="w-5 h-5" />
           </button>
-          <h1 className="text-lg font-bold text-foreground">{getStepTitle()}</h1>
+          <div className="min-w-0">
+            <h1 className="text-xl font-bold text-foreground leading-tight">{stepTitle}</h1>
+            <p className="text-xs text-muted-foreground">Step {stepIndex + 1} of {STEPS.length}</p>
+          </div>
         </div>
 
         {/* Step indicator */}
-        <div className="px-4 mb-6">
-          <div className="flex items-center justify-between max-w-xs mx-auto">
-            {['network', 'category', 'plan', 'confirm'].map((s, i) => {
-              const stepIndex = ['network', 'category', 'plan', 'confirm'].indexOf(step);
-              const isActive = i <= stepIndex;
-              const isCurrent = s === step;
+        <div className="px-4 mb-5">
+          <div className="flex items-center rounded-2xl bg-card border border-border shadow-sm px-4 py-3">
+            {STEPS.map((item, i) => {
+              const done = i < stepIndex;
+              const current = i === stepIndex;
               return (
-                <div key={s} className="flex items-center">
-                  <div className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-semibold transition-all ${
-                    isCurrent 
-                      ? 'bg-primary text-primary-foreground scale-110' 
-                      : isActive 
-                        ? 'bg-primary/20 text-primary' 
-                        : 'bg-muted text-muted-foreground'
-                  }`}>
-                    {i + 1}
+                <div key={item.id} className={`flex items-center ${i < STEPS.length - 1 ? 'flex-1' : ''}`}>
+                  <div className="flex items-center gap-2">
+                    <div
+                      className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold transition-colors ${
+                        current
+                          ? 'bg-primary text-primary-foreground'
+                          : done
+                            ? 'bg-success text-success-foreground'
+                            : 'bg-muted text-muted-foreground'
+                      }`}
+                    >
+                      {done ? <Check className="w-4 h-4" /> : i + 1}
+                    </div>
+                    <span className={`text-xs font-semibold ${current || done ? 'text-foreground' : 'text-muted-foreground'}`}>
+                      {item.label}
+                    </span>
                   </div>
-                  {i < 3 && (
-                    <div className={`w-8 h-0.5 ${isActive && i < stepIndex ? 'bg-primary' : 'bg-muted'}`} />
+                  {i < STEPS.length - 1 && (
+                    <div className={`flex-1 h-0.5 mx-3 rounded-full ${done ? 'bg-success' : 'bg-muted'}`} />
                   )}
                 </div>
               );
@@ -456,133 +485,155 @@ export default function Data() {
           </div>
         </div>
 
-        <div className="px-4 pb-6">
-          {/* Step 1: Network Selection */}
+        <div className="px-4 pb-8">
+          {/* Step 1: number, network and category on one screen */}
           {step === 'network' && (
             <div className="space-y-5">
-              <div>
-                <div className="flex items-center justify-between mb-2">
+              <section className="rounded-2xl bg-card border border-border shadow-sm p-4">
+                <div className="flex items-center justify-between mb-3">
                   <Label htmlFor="phone-first" className="text-base font-semibold">Phone Number</Label>
-                  <ContactPickerButton onPick={(c) => { handlePickFromContacts(c); const n = detectNetwork(c.phone); if (n) setSelectedNetwork(n); }} />
+                  <ContactPickerButton onPick={handlePickFromContacts} />
                 </div>
-                <Input
-                  id="phone-first"
-                  type="tel"
-                  inputMode="tel"
-                  placeholder="08012345678"
-                  value={phoneNumber}
-                  onChange={(e) => {
-                    const digits = e.target.value.replace(/\D/g, '').slice(0, 11);
-                    setPhoneNumber(digits);
-                    const n = detectNetwork(digits);
-                    if (n) setSelectedNetwork(n);
-                  }}
-                  className="h-12 text-lg"
-                  maxLength={11}
-                  autoComplete="tel"
-                />
-                <SavedRecipients
-                  recipients={recipients}
-                  onSelect={(p) => { setPhoneNumber(p); const n = detectNetwork(p); if (n) setSelectedNetwork(n); }}
-                  onRemove={removeRecipient}
-                />
-              </div>
+                <div className="relative">
+                  <Input
+                    ref={phoneInputRef}
+                    id="phone-first"
+                    type="tel"
+                    inputMode="tel"
+                    placeholder="08012345678"
+                    value={phoneNumber}
+                    onChange={(e) => applyPhone(e.target.value)}
+                    className="h-14 rounded-xl border-2 text-xl font-semibold tracking-wide pr-14 focus-visible:ring-0 focus-visible:border-accent"
+                    maxLength={11}
+                    autoComplete="tel"
+                  />
+                  {networkData && (
+                    <div className="absolute right-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full overflow-hidden shadow">
+                      <img src={networkData.logo} alt={networkData.name} className="w-full h-full object-cover" />
+                    </div>
+                  )}
+                </div>
+                <SavedRecipients recipients={recipients} onSelect={applyPhone} onRemove={removeRecipient} />
+              </section>
 
-              <div>
-                <p className="text-sm font-semibold mb-2">
+              <section>
+                <p className="text-sm font-semibold text-foreground mb-2 px-1">
                   {selectedNetwork ? 'Network detected — tap to change' : 'Select Network'}
                 </p>
                 <div className="grid grid-cols-4 gap-3">
-                  {networks.map((network) => (
-                    <button
-                      key={network.id}
-                      onClick={() => setSelectedNetwork(network.id)}
-                      className={`p-3 rounded-2xl border-2 transition-all bg-card active:scale-95 ${
-                        selectedNetwork === network.id ? 'border-primary bg-primary/5' : 'border-border'
-                      }`}
-                    >
-                      <div className="w-10 h-10 rounded-full mx-auto mb-1 overflow-hidden shadow-md">
-                        <img src={network.logo} alt={`${network.name} logo`} className="w-full h-full object-cover" />
-                      </div>
-                      <p className="text-xs font-semibold text-center">{network.name}</p>
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <Button
-                className="w-full h-12 text-base font-semibold"
-                disabled={phoneNumber.length !== 11 || !selectedNetwork}
-                onClick={() => selectedNetwork && handleNetworkSelect(selectedNetwork)}
-              >
-                Continue
-              </Button>
-            </div>
-          )}
-
-          {/* Step 2: Category Selection */}
-          {step === 'category' && (
-            <div className="space-y-3">
-              {loading ? (
-                <div className="flex items-center justify-center py-12">
-                  <Loader2 className="w-6 h-6 animate-spin text-primary" />
-                  <span className="ml-2 text-muted-foreground">Loading categories...</span>
-                </div>
-              ) : loadError ? (
-                <div className="text-center py-8">
-                  <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-destructive/10 flex items-center justify-center">
-                    <WifiOff className="w-8 h-8 text-destructive" />
-                  </div>
-                  <p className="text-muted-foreground mb-4">
-                    {loadError.includes('timed out') 
-                      ? 'Connection is slow. Please try again.'
-                      : 'Failed to load data plans'}
-                  </p>
-                  <Button 
-                    onClick={() => selectedNetwork && fetchPlans(selectedNetwork)}
-                    variant="outline"
-                    size="sm"
-                  >
-                    <RefreshCw className="w-4 h-4 mr-2" />
-                    Retry
-                  </Button>
-                </div>
-              ) : categories.length === 0 ? (
-                <p className="text-center text-muted-foreground py-8">
-                  No data plans available for this network
-                </p>
-              ) : (
-                categories.map((category) => (
-                  <button
-                    key={category}
-                    onClick={() => handleCategorySelect(category)}
-                    className="w-full p-4 rounded-xl border-2 bg-card flex items-center justify-between hover:border-primary/50 hover:shadow-sm transition-all active:scale-[0.98]"
-                  >
-                    <div className="flex items-center gap-3">
-                      {networkData && (
-                        <div className="w-10 h-10 rounded-full overflow-hidden">
-                          <img src={networkData.logo} alt={networkData.name} className="w-full h-full object-cover" />
+                  {networks.map((network) => {
+                    const active = selectedNetwork === network.id;
+                    return (
+                      <button
+                        key={network.id}
+                        onClick={() => setSelectedNetwork(network.id)}
+                        aria-pressed={active}
+                        className={`relative py-3 px-1 rounded-2xl border-2 bg-card transition-all active:scale-95 ${
+                          active ? 'border-primary shadow-md' : 'border-border shadow-sm'
+                        }`}
+                      >
+                        {active && (
+                          <span className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-primary text-primary-foreground flex items-center justify-center">
+                            <Check className="w-3 h-3" />
+                          </span>
+                        )}
+                        <div className="w-11 h-11 rounded-full mx-auto mb-1.5 overflow-hidden shadow">
+                          <img src={network.logo} alt={`${network.name} logo`} className="w-full h-full object-cover" />
                         </div>
-                      )}
-                      <span className="font-semibold">{getCategoryLabel(category)}</span>
+                        <p className="text-xs font-semibold text-center text-foreground">{network.name}</p>
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
+
+              {selectedNetwork && (
+                <section>
+                  <p className="text-sm font-semibold text-foreground mb-2 px-1">Choose a category</p>
+                  {loading ? (
+                    <div className="space-y-3" aria-label="Loading categories">
+                      {[0, 1, 2, 3].map((i) => (
+                        <div key={i} className="h-[68px] rounded-2xl bg-card border border-border animate-pulse" />
+                      ))}
                     </div>
-                    <ChevronRight className="w-5 h-5 text-muted-foreground" />
-                  </button>
-                ))
+                  ) : loadError ? (
+                    <div className="rounded-2xl bg-card border border-border p-6 text-center">
+                      <div className="w-14 h-14 mx-auto mb-3 rounded-full bg-destructive/10 flex items-center justify-center">
+                        <WifiOff className="w-7 h-7 text-destructive" />
+                      </div>
+                      <p className="text-sm text-muted-foreground mb-4">
+                        {loadError.includes('timed out') ? 'Connection is slow. Please try again.' : 'Failed to load data plans'}
+                      </p>
+                      <Button onClick={() => fetchPlans(selectedNetwork)} variant="outline" size="sm">
+                        <RefreshCw className="w-4 h-4 mr-2" />
+                        Retry
+                      </Button>
+                    </div>
+                  ) : categories.length === 0 ? (
+                    <p className="rounded-2xl bg-card border border-border p-6 text-center text-sm text-muted-foreground">
+                      No data plans available for this network
+                    </p>
+                  ) : (
+                    <div className="space-y-3">
+                      {categories.map((category) => (
+                        <button
+                          key={category}
+                          onClick={() => handleCategorySelect(category)}
+                          className="w-full p-3.5 rounded-2xl bg-card border border-border shadow-sm flex items-center gap-3 text-left transition-all active:scale-[0.98] active:border-primary"
+                        >
+                          {networkData && (
+                            <div className="w-11 h-11 rounded-full overflow-hidden shrink-0 shadow">
+                              <img src={networkData.logo} alt="" className="w-full h-full object-cover" />
+                            </div>
+                          )}
+                          <div className="flex-1 min-w-0">
+                            <p className="font-semibold text-foreground truncate">{getCategoryLabel(category)}</p>
+                            <p className="text-xs text-muted-foreground">
+                              {planCount(category)} {planCount(category) === 1 ? 'plan' : 'plans'}
+                            </p>
+                          </div>
+                          <ChevronRight className="w-5 h-5 text-muted-foreground shrink-0" />
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </section>
               )}
             </div>
           )}
 
-          {/* Step 3: Plan Selection */}
+          {/* Step 2: Plan Selection */}
           {step === 'plan' && (
-            <div className="space-y-3">
+            <div className="space-y-4">
+              <button
+                onClick={handleBack}
+                className="w-full p-3 rounded-2xl bg-card border border-border shadow-sm flex items-center gap-3 text-left active:scale-[0.99] transition-transform"
+              >
+                {networkData && (
+                  <div className="w-10 h-10 rounded-full overflow-hidden shrink-0 shadow">
+                    <img src={networkData.logo} alt={networkData.name} className="w-full h-full object-cover" />
+                  </div>
+                )}
+                <div className="flex-1 min-w-0">
+                  <p className="font-semibold text-foreground truncate">{phoneNumber}</p>
+                  <p className="text-xs text-muted-foreground truncate">
+                    {networkData?.name} · {getCategoryLabel(selectedCategory || '')}
+                  </p>
+                </div>
+                <span className="text-xs font-semibold text-accent flex items-center gap-1">
+                  <Pencil className="w-3.5 h-3.5" />
+                  Change
+                </span>
+              </button>
+
               {loading ? (
-                <div className="flex items-center justify-center py-12">
-                  <Loader2 className="w-6 h-6 animate-spin text-primary" />
-                  <span className="ml-2 text-muted-foreground">Loading plans...</span>
+                <div className="grid grid-cols-2 gap-3" aria-label="Loading plans">
+                  {[0, 1, 2, 3].map((i) => (
+                    <div key={i} className="h-28 rounded-2xl bg-card border border-border animate-pulse" />
+                  ))}
                 </div>
               ) : filteredPlans.length === 0 ? (
-                <p className="text-center text-muted-foreground py-8">
+                <p className="rounded-2xl bg-card border border-border p-6 text-center text-sm text-muted-foreground">
                   No plans available for this category
                 </p>
               ) : (
@@ -591,13 +642,18 @@ export default function Data() {
                     <button
                       key={plan.id}
                       onClick={() => handlePlanSelect(plan)}
-                      className="p-4 rounded-xl border-2 text-left transition-all bg-card hover:border-primary/50 hover:shadow-sm active:scale-[0.98]"
+                      className="p-4 rounded-2xl bg-card border border-border shadow-sm text-left flex flex-col transition-all active:scale-[0.97] active:border-primary"
                     >
-                      <p className="text-lg font-bold text-foreground break-words">{plan.display_name || plan.data_amount || plan.name}</p>
-                      <p className="text-xs text-muted-foreground">{plan.validity}</p>
-                      <p className="text-sm font-semibold text-primary mt-2">
+                      <p className="text-lg font-bold text-foreground leading-snug break-words">{planTitle(plan)}</p>
+                      {plan.validity && (
+                        <p className="mt-1 text-xs text-muted-foreground flex items-center gap-1">
+                          <Clock className="w-3 h-3 shrink-0" />
+                          {plan.validity}
+                        </p>
+                      )}
+                      <span className="mt-3 self-start rounded-full bg-secondary px-3 py-1 text-sm font-bold text-primary">
                         {formatPrice(plan.selling_price)}
-                      </p>
+                      </span>
                     </button>
                   ))}
                 </div>
@@ -605,32 +661,34 @@ export default function Data() {
             </div>
           )}
 
-          {/* Step 4: Confirm */}
+          {/* Step 3: Confirm */}
           {step === 'confirm' && selectedPlan && (
-            <div className="space-y-6">
-              {/* Selected plan summary */}
-              <div className="p-4 rounded-2xl bg-primary/5 border-2 border-primary/20">
-                <div className="flex items-center gap-3 mb-4">
+            <div className="space-y-5">
+              <div className="rounded-2xl bg-card border border-border shadow-sm overflow-hidden">
+                <div className="bg-wallet-card px-5 py-6 text-center text-primary-foreground">
                   {networkData && (
-                    <div className="w-12 h-12 rounded-full overflow-hidden shadow-md">
+                    <div className="w-14 h-14 rounded-full overflow-hidden mx-auto mb-3 ring-4 ring-primary-foreground/25">
                       <img src={networkData.logo} alt={networkData.name} className="w-full h-full object-cover" />
                     </div>
                   )}
-                  <div>
-                    <p className="font-semibold">{networkData?.name}</p>
-                    <p className="text-sm text-muted-foreground">{getCategoryLabel(selectedCategory || '')}</p>
-                  </div>
+                  <p className="text-sm opacity-90">You are paying</p>
+                  <p className="text-4xl font-bold mt-1">{formatPrice(selectedPlan.selling_price)}</p>
                 </div>
-                
-                <div className="flex justify-between items-center pt-3 border-t border-primary/20">
-                  <div>
-                    <p className="text-lg font-bold break-words">{selectedPlan.display_name || selectedPlan.data_amount || selectedPlan.name}</p>
-                    <p className="text-xs text-muted-foreground">{selectedPlan.validity}</p>
-                  </div>
-                  <p className="text-2xl font-bold text-primary">
-                    {formatPrice(selectedPlan.selling_price)}
-                  </p>
-                </div>
+
+                <dl className="px-5 py-2 divide-y divide-border text-sm">
+                  {[
+                    ['Phone number', phoneNumber],
+                    ['Network', networkData?.name || ''],
+                    ['Category', getCategoryLabel(selectedCategory || '')],
+                    ['Plan', planTitle(selectedPlan)],
+                    ['Validity', selectedPlan.validity || ''],
+                  ].filter(([, value]) => value).map(([label, value]) => (
+                    <div key={label} className="flex items-start justify-between gap-4 py-3">
+                      <dt className="text-muted-foreground shrink-0">{label}</dt>
+                      <dd className="font-semibold text-foreground text-right break-words">{value}</dd>
+                    </div>
+                  ))}
+                </dl>
               </div>
 
               {/* Owing warning for gifting bundles */}
@@ -648,57 +706,30 @@ export default function Data() {
                 </div>
               )}
 
-
-              {/* Phone number input */}
-              <div>
-                <div className="flex items-center justify-between mb-2">
-                  <Label htmlFor="phone" className="text-base font-semibold">Phone Number</Label>
-                  <ContactPickerButton onPick={handlePickFromContacts} />
-                </div>
-                <Input
-                  id="phone"
-                  type="tel"
-                  inputMode="tel"
-                  placeholder="08012345678"
-                  value={phoneNumber}
-                  onChange={(e) => {
-                    const rawValue = e.target.value;
-                    const digitsOnly = rawValue.replace(/\D/g, '');
-                    setPhoneNumber(digitsOnly);
-                  }}
-                  onKeyDown={(e) => {
-                    const allowedKeys = ['Backspace', 'Delete', 'Tab', 'Escape', 'Enter', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'];
-                    if (allowedKeys.includes(e.key)) return;
-                    if (!/^\d$/.test(e.key) && !e.ctrlKey && !e.metaKey) {
-                      e.preventDefault();
-                    }
-                  }}
-                  className="h-12 text-lg"
-                  maxLength={11}
-                  autoComplete="tel"
-                />
-                <SavedRecipients
-                  recipients={recipients}
-                  onSelect={(p) => setPhoneNumber(p)}
-                  onRemove={removeRecipient}
-                />
+              <div className="space-y-3">
+                <Button
+                  className="w-full h-14 rounded-2xl text-lg font-semibold"
+                  onClick={initiateTransaction}
+                  disabled={!phoneNumber || purchasing}
+                >
+                  {purchasing ? (
+                    <>
+                      <Loader2 className="w-5 h-5 mr-2 animate-spin" />
+                      Processing...
+                    </>
+                  ) : (
+                    `Pay ${formatPrice(selectedPlan.selling_price)}`
+                  )}
+                </Button>
+                <Button
+                  variant="ghost"
+                  className="w-full h-11 text-muted-foreground"
+                  onClick={() => { setSelectedPlan(null); setSelectedCategory(null); setStep('network'); }}
+                  disabled={purchasing}
+                >
+                  Change number or plan
+                </Button>
               </div>
-
-              {/* Purchase Button */}
-              <Button
-                className="w-full h-14 text-lg font-semibold"
-                onClick={initiateTransaction}
-                disabled={!phoneNumber || purchasing}
-              >
-                {purchasing ? (
-                  <>
-                    <Loader2 className="w-5 h-5 mr-2 animate-spin" />
-                    Processing...
-                  </>
-                ) : (
-                  `Pay ${formatPrice(selectedPlan.selling_price)}`
-                )}
-              </Button>
             </div>
           )}
         </div>

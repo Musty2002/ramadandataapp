@@ -11,3 +11,7 @@
 - Credit data cashback only through `credit_data_cashback` (amount from `_shared/cashback.ts`, saved on the purchase record), called wherever a data purchase becomes completed, so it is paid once whether delivery is instant or confirmed by webhook.
 - Give providers the delivery-confirmation address from `_shared/webhook-token.ts` (`confirmationUrl`), never the bare `data-webhook` URL: the function refuses any call whose token does not match the purchase reference, so nobody can fail or complete someone's purchase by guessing its reference.
 - Reserve Paga accounts only through `ensurePagaAccount` in `_shared/paga-account.ts`, so the user's own request, the sign-up trigger and the admin backfill apply the same skip rules and reference.
+- Create PalmPay accounts only through `ensurePalmpayAccount` in `_shared/palmpay-account.ts` (mirrors `ensurePagaAccount`), so the user's request and support retries send the same cleaned phone/email and report the provider's own refusal reason.
+- Record every Aspfiy alert and its outcome in `payment_webhook_events` (payload omitted when the signature fails), so an uncredited deposit can be traced without relying on function logs.
+- Frontend rules are tested with Vitest 3 (`bunx vitest run`, Vite 5 compatible); backend `_shared` helpers keep their Bun tests.
+

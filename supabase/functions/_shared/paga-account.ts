@@ -27,10 +27,10 @@ export type PagaResult =
 
 /** Aspfiy only accepts 11-digit local numbers (080...). Returns that form, or null when the number cannot be one. */
 export function pagaPhone(raw: string | null | undefined): string | null {
-  let digits = (raw || '').replace(/\D/g, '')
-  if (digits.length === 13 && digits.startsWith('234')) digits = `0${digits.slice(3)}`
-  else if (digits.length === 10 && /^[789]/.test(digits)) digits = `0${digits}`
-  return /^0[789]\d{9}$/.test(digits) ? digits : null
+  const digits = (raw || '').replace(/\D/g, '')
+  // 0806..., 806..., 234806..., 2340806... and numbers typed with a stray country prefix such as +1234806...
+  const match = digits.match(/^(?:\d{0,3}2340?|0)?([789]\d{9})$/)
+  return match ? `0${match[1]}` : null
 }
 
 /** Why a profile cannot get a Paga account, or null when it can. */

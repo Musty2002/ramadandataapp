@@ -107,7 +107,7 @@ export function AccountCard() {
           toast({
             variant: 'destructive',
             title: 'Account Setup Failed',
-            description: 'Virtual account was created on the provider but could not be saved. Tap to retry.',
+            description: 'The PalmPay account could not be created right now. The Paga account can be used to add money meanwhile.',
           });
           setCreatingAccount(false);
           setRetryScheduled(false);

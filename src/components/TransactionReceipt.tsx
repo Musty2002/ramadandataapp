@@ -1,7 +1,8 @@
 import { useRef } from 'react';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent } from '@/components/ui/dialog';
-import { CheckCircle, Share2, X, Download } from 'lucide-react';
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
+import { CheckCircle, Clock, XCircle, Share2, X, Download } from 'lucide-react';
+import { receiptStatusView } from '@/lib/receiptStatus';
 import { format } from 'date-fns';
 import html2canvas from 'html2canvas';
 import { toast } from 'sonner';
@@ -49,6 +50,8 @@ interface TransactionReceiptProps {
     type: 'airtime' | 'data' | 'electricity' | 'tv' | 'exam';
     dataPlan?: string;
     description?: string;
+    /** The recorded status of the transaction; anything but completed is never shown as a success. */
+    status?: string;
   };
 }
 
@@ -199,10 +202,18 @@ export function TransactionReceipt({ open, onClose, transaction }: TransactionRe
 
   const networkLogo = networkLogos[transaction.network];
   const networkColor = networkColors[transaction.network] || 'text-primary';
+  const statusView = receiptStatusView(transaction.status);
+  const statusStyle = {
+    completed: { ring: 'bg-green-100', icon: 'text-green-500', text: 'text-green-600', note: '' },
+    pending: { ring: 'bg-amber-100', icon: 'text-amber-500', text: 'text-amber-600', note: 'bg-amber-50 text-amber-800' },
+    failed: { ring: 'bg-red-100', icon: 'text-red-500', text: 'text-red-600', note: 'bg-red-50 text-red-700' },
+  }[statusView.status];
+  const StatusIcon = statusView.status === 'completed' ? CheckCircle : statusView.status === 'failed' ? XCircle : Clock;
 
   return (
     <Dialog open={open} onOpenChange={onClose}>
       <DialogContent className="max-w-sm p-0 overflow-hidden">
+        <DialogTitle className="sr-only">Transaction receipt</DialogTitle>
         {/* Close button */}
         <button
           onClick={onClose}
@@ -215,10 +226,10 @@ export function TransactionReceipt({ open, onClose, transaction }: TransactionRe
         <div ref={receiptRef} className="bg-white p-6">
           {/* Header */}
           <div className="text-center mb-6">
-            <div className="w-16 h-16 mx-auto mb-3 rounded-full bg-green-100 flex items-center justify-center">
-              <CheckCircle className="w-10 h-10 text-green-500" />
+            <div className={`w-16 h-16 mx-auto mb-3 rounded-full flex items-center justify-center ${statusStyle.ring}`}>
+              <StatusIcon className={`w-10 h-10 ${statusStyle.icon}`} />
             </div>
-            <h2 className="text-xl font-bold text-gray-900">Transaction Successful</h2>
+            <h2 className="text-xl font-bold text-gray-900">{statusView.title}</h2>
             <p className="text-sm text-gray-500">{format(transaction.date, 'PPpp')}</p>
           </div>
 
@@ -268,9 +279,13 @@ export function TransactionReceipt({ open, onClose, transaction }: TransactionRe
             
             <div className="flex justify-between items-center">
               <span className="text-gray-500 text-sm">Status</span>
-              <span className="font-medium text-green-600 text-sm">Completed</span>
+              <span className={`font-medium text-sm ${statusStyle.text}`}>{statusView.label}</span>
             </div>
           </div>
+
+          {statusView.note && (
+            <p className={`mt-3 rounded-xl px-3 py-2 text-xs leading-relaxed ${statusStyle.note}`}>{statusView.note}</p>
+          )}
 
           {/* Logo */}
           <div className="flex items-center justify-center gap-2 mt-6 pt-4 border-t border-dashed border-gray-200">

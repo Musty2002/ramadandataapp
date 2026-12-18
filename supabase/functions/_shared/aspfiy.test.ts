@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { createHash } from 'node:crypto'
-import { findReservedAccount, isValidAspfiySignature, parseAspfiyDeposit, splitFullName } from './aspfiy'
+import { findReservedAccount, isValidAspfiySignature, parseAspfiyAmount, parseAspfiyDeposit, splitFullName } from './aspfiy'
 
 const payment = {
   event: 'PAYMENT_NOTIFIFICATION',
@@ -39,6 +39,16 @@ describe('Aspfiy deposit payload', () => {
       amount: 1500,
       payerName: 'Musa Ali',
     })
+  })
+  test('reads amounts written with commas or a currency', () => {
+    expect(parseAspfiyAmount('1,500.00')).toBe(1500)
+    expect(parseAspfiyAmount('NGN 2,000')).toBe(2000)
+    expect(parseAspfiyAmount(350)).toBe(350)
+    expect(parseAspfiyDeposit({ ...payment, data: { ...payment.data, amount: '10,000.50' } })?.amount).toBe(10000.5)
+  })
+  test('accepts the event and type in any letter case and either spelling', () => {
+    expect(parseAspfiyDeposit({ ...payment, event: 'payment_notification' })?.amount).toBe(1500)
+    expect(parseAspfiyDeposit({ ...payment, data: { ...payment.data, type: 'reserved_account_transaction' } })?.amount).toBe(1500)
   })
   test('ignores transfers and other events', () => {
     expect(parseAspfiyDeposit({ event: 'DISBURSEMENT', data: { type: 'TRANSFER_NOTIFICATION', reference: 'X', amount: 100 } })).toBeNull()
